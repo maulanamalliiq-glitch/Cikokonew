@@ -1,0 +1,29 @@
+name: Cikoko 2623 PHP regression
+on:
+  push:
+    branches: [fix/stability-security-2623]
+    paths:
+      - 'cpanel/mobile-api/pjlp_leave_pdf.php'
+      - 'cpanel/mobile-api/pdf_native.php'
+      - 'tests/pjlp_pdf_regression.php'
+      - '.github/workflows/stability-2623-php.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pjlp-pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli php-sqlite3 php-mbstring
+      - name: PHP syntax checks
+        run: |
+          php -l cpanel/mobile-api/pjlp_leave_pdf.php
+          php -l cpanel/mobile-api/pdf_native.php
+          php -l tests/pjlp_pdf_regression.php
+      - name: Run isolated regression
+        run: php tests/pjlp_pdf_regression.php
