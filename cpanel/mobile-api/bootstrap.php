@@ -79,10 +79,9 @@ function mobile_auth(bool $required=true):?array {
 function mobile_admin(array $u):void {if(!in_array($u['user_role'],['admin','admin_kelurahan'],true))mobile_error('Tidak memiliki hak akses',403);}
 function mobile_file(string $field,bool $required=false):?string {
  if(!isset($_FILES[$field]) || ($_FILES[$field]['error']??4)===UPLOAD_ERR_NO_FILE){if($required)mobile_error('Foto wajib: '.$field,422);return null;}
- $f=$_FILES[$field];if(!is_array($f)||is_array($f['name'])||($f['error']??4)!==UPLOAD_ERR_OK || ($f['size']??0)>4*1024*1024)mobile_error('Foto harus JPG/PNG/WebP maksimal 4 MB',422);
- if(!is_uploaded_file($f['tmp_name']))mobile_error('File tidak valid',422);
- $mime=(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);$ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$mime]??null;if(!$ext)mobile_error('Foto harus JPG, PNG atau WebP',422);
- $dir=__DIR__.'/private';if(!is_dir($dir)&&!mkdir($dir,0750,true))mobile_error('Folder lampiran tidak tersedia',503);
+ $f=$_FILES[$field];
+ try{$ext=cikoko_checked_upload($f,false);}catch(RuntimeException $e){mobile_error($e->getMessage(),422);}
+ $dir=__DIR__.'/private';if(!is_dir($dir)&&!@mkdir($dir,0750,true)&&!is_dir($dir))mobile_error('Folder lampiran tidak tersedia',503);
  $name=bin2hex(random_bytes(20)).'.'.$ext;
  if(!move_uploaded_file($f['tmp_name'],$dir.'/'.$name))mobile_error('Foto gagal disimpan',503);
  return $name;
