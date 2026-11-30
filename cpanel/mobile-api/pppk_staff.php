@@ -42,6 +42,9 @@ function pppk_staff_json_photo(string $encoded):string {
   mobile_error('Kirim foto kamera JPEG maksimal 2 MB.',422);
  $mime=(new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
  if($mime!=='image/jpeg')mobile_error('Foto harus JPEG dari kamera.',422);
+ $image=@getimagesizefromstring($bytes);
+ if(!$image||$image[2]!==IMAGETYPE_JPEG||$image[0]<1||$image[1]<1||$image[0]>16000||$image[1]>16000||$image[0]*$image[1]>16000000)
+  mobile_error('Format atau resolusi foto JPEG tidak valid.',422);
  return $bytes;
 }
 function pppk_staff_gps(array $body):array {
@@ -50,6 +53,7 @@ function pppk_staff_gps(array $body):array {
  $accuracy=filter_var($body['accuracy_m']??null,FILTER_VALIDATE_FLOAT);
  if($lat===false||$lon===false||$accuracy===false||
     $lat===null||$lon===null||$accuracy===null||
+    !is_finite((float)$lat)||!is_finite((float)$lon)||!is_finite((float)$accuracy)||
     abs((float)$lat)>90||abs((float)$lon)>180||
     (float)$accuracy<=0||(float)$accuracy>100)
    mobile_error('GPS tidak akurat. Gunakan lokasi presisi maksimal 100 meter.',422);
@@ -65,7 +69,7 @@ function pppk_staff_geofence(PDO $db,array $gps):void {
  $delta=deg2rad($gps[0]-(float)$cfg['latitude']);
  $lambda=deg2rad($gps[1]-(float)$cfg['longitude']);
  $h=sin($delta/2)**2+cos($a1)*cos($a2)*sin($lambda/2)**2;
- $meters=6371000*2*asin(min(1,sqrt($h)));
+ $meters=6371000*2*asin(sqrt(min(1,max(0,$h))));
  $radius=max(25,min(1000,(int)$cfg['radius_m']));
  if($meters>$radius+$gps[2])mobile_error('Lokasi di luar radius kantor.',422);
 }
