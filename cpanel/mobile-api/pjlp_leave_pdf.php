@@ -15,8 +15,12 @@ function pjlp_print_date(string $value,bool $dayName=false):string {
 }
 function pjlp_pdf_safe(string $s,int $chars=100):string {
  $s=trim(preg_replace('/\s+/u',' ',$s)??'');
- if(function_exists('mb_strlen')&&mb_strlen($s)>$chars)return mb_substr($s,0,$chars-3).'...';
- if(strlen($s)>$chars)return substr($s,0,$chars-3).'...';
+ if(function_exists('mb_strlen')&&function_exists('mb_substr')){
+  return mb_strlen($s,'UTF-8')>$chars?mb_substr($s,0,max(0,$chars-3),'UTF-8').'...':$s;
+ }
+ // Count Unicode characters, not bytes, even when mbstring is unavailable.
+ $count=preg_match_all('/./us',$s,$characters);
+ if($count!==false&&$count>$chars)return implode('',array_slice($characters[0],0,max(0,$chars-3))).'...';
  return $s;
 }
 function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
