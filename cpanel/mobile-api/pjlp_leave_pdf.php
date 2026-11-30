@@ -182,8 +182,10 @@ function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
  }
  ksort($objects);$pdf="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";$offsets=[0];
  foreach($objects as $i=>$obj){$offsets[$i]=strlen($pdf);$pdf.="$i 0 obj\n".$obj."\nendobj\n";}
- $xref=strlen($pdf);$pdf.="xref\n0 9\n0000000000 65535 f \n";
- for($i=1;$i<=8;$i++)$pdf.=sprintf('%010d 00000 n '."\n",$offsets[$i]);
- $pdf.="trailer\n<< /Root 1 0 R /Size 9 >>\nstartxref\n".$xref."\n%%EOF\n";
+ // The draft omits QR image objects; index only objects actually present.
+ $size=max(array_keys($objects))+1;
+ $xref=strlen($pdf);$pdf.="xref\n0 {$size}\n0000000000 65535 f \n";
+ for($i=1;$i<$size;$i++)$pdf.=sprintf('%010d 00000 n '."\n",$offsets[$i]);
+ $pdf.="trailer\n<< /Root 1 0 R /Size {$size} >>\nstartxref\n".$xref."\n%%EOF\n";
  return $pdf;
 }
