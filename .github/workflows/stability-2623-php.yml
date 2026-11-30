@@ -3,6 +3,9 @@ on:
   push:
     branches: [fix/stability-security-2623]
     paths:
+      - 'cpanel/roles-lib.php'
+      - 'cpanel/mobile-api/bootstrap.php'
+      - 'cpanel/mobile-api/index.php'
       - 'cpanel/mobile-api/pjlp_leave_pdf.php'
       - 'cpanel/mobile-api/pdf_native.php'
       - 'tests/pjlp_pdf_regression.php'
@@ -22,6 +25,9 @@ jobs:
           sudo apt-get install -y php-cli php-sqlite3 php-mbstring
       - name: PHP syntax checks
         run: |
+          php -l cpanel/roles-lib.php
+          php -l cpanel/mobile-api/bootstrap.php
+          php -l cpanel/mobile-api/index.php
           php -l cpanel/mobile-api/pjlp_leave_pdf.php
           php -l cpanel/mobile-api/pdf_native.php
           php -l tests/pjlp_pdf_regression.php
