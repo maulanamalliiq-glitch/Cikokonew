@@ -57,10 +57,23 @@ function mobile_auth(bool $required=true):?array {
  $header=$_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'';
  if(!preg_match('/^Bearer\s+([A-Za-z0-9_-]{40,128})$/',$header,$m)){if($required)mobile_error('Silakan login ulang',401);return null;}
  $hash=hash('sha256',$m[1]);$stmt=mobile_db()->prepare('SELECT user_id,username,user_role FROM mobile_tokens WHERE token_hash=? AND expires_at>NOW()');$stmt->execute([$hash]);$row=$stmt->fetch();if(!$row){if($required)mobile_error('Sesi tidak valid. Silakan login ulang.',401);return null;}
- if($row['user_role']!=='admin'){
-  $active=false;foreach(db_read('portal_users') as $u){if(hash_equals((string)$u['id'],(string)$row['user_id']) && ($u['active']??false) && $row['user_role']===$u['role']){$active=true;break;}}
-  if(!$active){if($required)mobile_error('Akun tidak aktif',403);return null;}
+ if($row['user_role']==='admin'){
+  // The primary administrator is stored separately from portal_users.
+  // Do not accept an old admin token after the configured identity changes.
+  $a=db_read('admin');
+  $currentName=(string)($a['username']??'');
+  $active=hash_equals('admin',(string)$row['user_id'])
+   && $currentName!==''
+   && hash_equals($currentName,(string)$row['username'])
+   && (string)($a['password_hash']??'')!==''
+   && (!array_key_exists('active',$a)||!empty($a['active']));
+ }else{
+  $active=false;foreach(db_read('portal_users') as $u){
+   if(hash_equals((string)$u['id'],(string)$row['user_id']) && ($u['active']??false) && $row['user_role']===$u['role']
+      && hash_equals((string)($u['username']??''),(string)$row['username'])){$active=true;break;}
+  }
  }
+ if(!$active){if($required)mobile_error('Akun berubah atau tidak aktif. Silakan login ulang.',403);return null;}
  return $row;
 }
 function mobile_admin(array $u):void {if(!in_array($u['user_role'],['admin','admin_kelurahan'],true))mobile_error('Tidak memiliki hak akses',403);}
