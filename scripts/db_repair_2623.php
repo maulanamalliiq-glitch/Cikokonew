@@ -62,6 +62,54 @@ function ck2623_token_plan(PDO $db): array {
     if($refs||$triggers||$nonzero||$duplicate||$malformed)return ['state'=>'blocked','reason'=>'Unexpected dependencies or values; no changes permitted.']+$summary;
     return ['state'=>'repairable','reason'=>'Zero-only legacy IDs and distinct valid token hashes.']+$summary;
 }
+/**
+ * Secondary repairs are intentionally narrower than the full inventory.
+ * Only three empty legacy report/comment tables and a zero-only audit table
+ * are eligible. A changed schema, index, trigger, FK, or nonzero ID blocks DDL.
+ */
+function ck2623_secondary_specs():array {
+    return [
+      'mobile_fkdm_reports'=>['columns'=>['id','user_id','full_name','member_number','location','activity','photos_json','deleted_at','created_at'],'indexes'=>'ADD KEY idx_2623_fkdm_owner (user_id,id)','empty'=>true],
+      'mobile_ppsu_reports'=>['columns'=>['id','user_id','name','team','work_date','activity','photos_json','created_at','deleted_at'],'indexes'=>'ADD KEY idx_2623_ppsu_owner_date (user_id,work_date)','empty'=>true],
+      'mobile_news_comments'=>['columns'=>['id','news_id','user_id','display_name','parent_id','body','hidden','created_at'],'indexes'=>'ADD KEY idx_2623_news_comments (news_id,id)','empty'=>true],
+      'mobile_rt_rw_officer_audit'=>['columns'=>['id','actor_id','officer_id','previous_area','new_area','created_at'],'indexes'=>'ADD KEY idx_2623_officer_audit (officer_id,id)','empty'=>false],
+    ];
+}
+function ck2623_secondary_plan(PDO $db,string $table):array {
+    $spec=ck2623_secondary_specs()[$table]??null;
+    if(!$spec)throw new InvalidArgumentException('Table not allowlisted.');
+    $cols=ck2623_columns($db,$table);
+    if(!$cols)return ['state'=>'missing'];
+    $idx=ck2623_indexes($db,$table);
+    $id=$cols['id']??[];
+    if(ck2623_unique_column($idx,'id',true)&&str_contains(strtolower((string)($id['EXTRA']??'')),'auto_increment'))return ['state'=>'healthy'];
+    $expected=$spec['columns'];$actual=array_keys($cols);sort($expected);sort($actual);
+    if($expected!==$actual||$idx||($id['COLUMN_TYPE']??'')!=='bigint(20) unsigned'||($id['IS_NULLABLE']??'')!=='NO')return ['state'=>'blocked','reason'=>'Unexpected columns, ID type or indexes.'];
+    $engine=ck2623_scalar($db,'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?',[$table]);
+    if(strcasecmp((string)$engine,'InnoDB')!==0)return ['state'=>'blocked','reason'=>'Unexpected engine.'];
+    $refs=(int)ck2623_scalar($db,'SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE (REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME=?) OR (TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND REFERENCED_TABLE_NAME IS NOT NULL)',[$table,$table]);
+    $triggers=(int)ck2623_scalar($db,'SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE=?',[$table]);
+    $rows=(int)ck2623_scalar($db,"SELECT COUNT(*) FROM `$table`");
+    $nonzero=(int)ck2623_scalar($db,"SELECT COUNT(*) FROM `$table` WHERE id<>0");
+    $summary=['rows'=>$rows,'nonzero_ids'=>$nonzero,'foreign_keys'=>$refs,'triggers'=>$triggers];
+    if($refs||$triggers||$nonzero||($spec['empty']&&$rows))return ['state'=>'blocked','reason'=>'Existing data or dependencies require manual review.']+$summary;
+    return ['state'=>'repairable']+$summary;
+}
+function ck2623_repair_secondary(PDO $db,string $table):array {
+    $plan=ck2623_secondary_plan($db,$table);
+    if($plan['state']==='healthy')return $plan;
+    if($plan['state']!=='repairable')throw new RuntimeException('Secondary repair blocked by preflight.');
+    $spec=ck2623_secondary_specs()[$table];
+    if($spec['empty']){
+        $db->exec("ALTER TABLE `$table` MODIFY COLUMN id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, ".$spec['indexes']);
+    }else{
+        $db->exec("ALTER TABLE `$table` CHANGE COLUMN id legacy_id BIGINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ".$spec['indexes']);
+    }
+    $after=ck2623_secondary_plan($db,$table);
+    $remaining=(int)ck2623_scalar($db,"SELECT COUNT(*) FROM `$table`");
+    if($after['state']!=='healthy'||$remaining!==$plan['rows'])throw new RuntimeException('Secondary post-check failed.');
+    return $after+['rows_before'=>$plan['rows'],'rows_after'=>$remaining];
+}
 function ck2623_inventory(PDO $db): array {
     $rows=ck2623_rows($db,"SELECT t.TABLE_NAME,
       EXISTS(SELECT 1 FROM information_schema.STATISTICS s WHERE s.TABLE_SCHEMA=t.TABLE_SCHEMA AND s.TABLE_NAME=t.TABLE_NAME AND s.INDEX_NAME='PRIMARY') AS has_primary,
@@ -71,7 +119,8 @@ function ck2623_inventory(PDO $db): array {
       FROM information_schema.TABLES t WHERE t.TABLE_SCHEMA=DATABASE() AND t.TABLE_TYPE='BASE TABLE' ORDER BY t.TABLE_NAME");
     $signer=ck2623_columns($db,'mobile_rt_rw_signers');
     $missing=array_values(array_diff(['user_id','signature_name','stamp_name','created_at'],array_keys($signer)));
-    return ['table_count'=>count($rows),
+    $secondary=[];foreach(array_keys(ck2623_secondary_specs()) as $table)$secondary[$table]=ck2623_secondary_plan($db,$table);
+    return ['table_count'=>count($rows),'secondary_repair_candidates'=>$secondary,
         'without_primary'=>array_values(array_column(array_filter($rows,fn($r)=>!(int)$r['has_primary']),'TABLE_NAME')),
         'without_indexes'=>array_values(array_column(array_filter($rows,fn($r)=>!(int)$r['has_index']),'TABLE_NAME')),
         'id_without_auto_increment'=>array_values(array_column(array_filter($rows,fn($r)=>(int)$r['has_id']&&!(int)$r['id_auto']),'TABLE_NAME')),
@@ -99,13 +148,19 @@ function ck2623_repair_tokens(PDO $db): array {
 function ck2623_main(array $args): int {
     if(PHP_SAPI!=='cli')return 1;
     $apply=in_array('--apply-tokens',$args,true);
-    foreach(array_slice($args,1) as $arg)if(!in_array($arg,['--apply-tokens','--maintenance-confirmed'],true)){fwrite(STDERR,"Unknown argument.\n");return 2;}
-    if($apply&&!in_array('--maintenance-confirmed',$args,true)){fwrite(STDERR,"Stop writers, verify a restore-tested backup, then explicitly confirm maintenance.\n");return 2;}
+    $secondary=null;
+    foreach(array_slice($args,1) as $arg)if(str_starts_with($arg,'--apply-table=')){
+        if($secondary!==null||$apply){fwrite(STDERR,"Choose one repair only.\n");return 2;}
+        $secondary=substr($arg,14);
+        if(!isset(ck2623_secondary_specs()[$secondary])){fwrite(STDERR,"Table not allowlisted.\n");return 2;}
+    }
+    foreach(array_slice($args,1) as $arg)if(!in_array($arg,['--apply-tokens','--maintenance-confirmed'],true)&&!str_starts_with($arg,'--apply-table=')){fwrite(STDERR,"Unknown argument.\n");return 2;}
+    if(($apply||$secondary!==null)&&!in_array('--maintenance-confirmed',$args,true)){fwrite(STDERR,"Stop writers, verify a restore-tested backup, then explicitly confirm maintenance.\n");return 2;}
     $dsn=getenv('CIKOKO_DB_DSN');
     if(!$dsn||!str_starts_with($dsn,'mysql:')){fwrite(STDERR,"Set CIKOKO_DB_DSN, CIKOKO_DB_USER and CIKOKO_DB_PASSWORD locally.\n");return 2;}
     try{
         $db=new PDO($dsn,(string)getenv('CIKOKO_DB_USER'),(string)getenv('CIKOKO_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
-        $report=$apply?ck2623_repair_tokens($db):ck2623_inventory($db);
+        $report=$apply?ck2623_repair_tokens($db):($secondary!==null?ck2623_repair_secondary($db,$secondary):ck2623_inventory($db));
         echo json_encode($report,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
         return 0;
     }catch(Throwable $e){
