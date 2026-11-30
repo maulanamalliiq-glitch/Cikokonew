@@ -7,7 +7,20 @@ if(PHP_SAPI!=='cli'){http_response_code(403);exit('Forbidden');}
 require __DIR__.'/bootstrap.php';
 require_once __DIR__.'/admin_push_center.php';
 require_once __DIR__.'/website_legacy_broadcast.php';
-cikoko_push_health_mark(mobile_db(),'starting');
+// cPanel may start a new cron while the previous batch is still sending FCM.
+// A connection-scoped advisory lock prevents simultaneous dispatchers for this database.
+$dispatchDb=mobile_db();
+$dispatchLock='cikoko_push_'.substr(hash('sha256',(string)$dispatchDb->query('SELECT DATABASE()')->fetchColumn()),0,40);
+$lockQuery=$dispatchDb->prepare('SELECT GET_LOCK(?,0)');
+$lockQuery->execute([$dispatchLock]);
+$lockResult=$lockQuery->fetchColumn();
+if((string)$lockResult==='0'){echo "Push dispatcher already running; skipped.\n";exit(0);}
+if((string)$lockResult!=='1'){fwrite(STDERR,"Push dispatcher lock unavailable.\n");exit(4);}
+register_shutdown_function(static function()use($dispatchDb,$dispatchLock):void{
+ try{$q=$dispatchDb->prepare('SELECT RELEASE_LOCK(?)');$q->execute([$dispatchLock]);}
+ catch(Throwable $e){error_log('Cikoko push dispatcher lock release failed.');}
+});
+cikoko_push_health_mark($dispatchDb,'starting');
 // Deliver legacy website publications to in-app inboxes even before FCM setup.
 cikoko_distribute_legacy_website_events(mobile_db());
 function oauth_token(string $path):?string {
@@ -24,7 +37,7 @@ function oauth_token(string $path):?string {
 }
 function send_fcm(string $project,string $oauth,string $to,array $event):bool {
  $payload=['message'=>['token'=>$to,'notification'=>['title'=>$event['title'],'body'=>$event['message']],'data'=>['category'=>$event['category'],'event_id'=>(string)$event['id'],'account_id'=>(string)$event['recipient']],'android'=>['priority'=>'high','notification'=>['channel_id'=>'cikoko_updates_v2']]]];
- $ch=curl_init('https://fcm.googleapis.com/v1/projects/'.rawurlencode($project).'/messages:send');curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($payload,JSON_UNESCAPED_UNICODE),CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$oauth,'Content-Type: application/json'],CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15]);$response=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);if($status!==200)error_log('Cikoko FCM delivery HTTP '.$status.' '.substr((string)$response,0,400));return $status===200;
+ $ch=curl_init('https://fcm.googleapis.com/v1/projects/'.rawurlencode($project).'/messages:send');curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($payload,JSON_UNESCAPED_UNICODE),CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$oauth,'Content-Type: application/json'],CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15]);$response=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);if($status!==200)error_log('Cikoko FCM delivery HTTP '.$status);return $status===200;
 }
 // cPanel Cron Jobs do not always inherit custom environment variables.
 // Search only outside public_html; never place credentials in this repository.
