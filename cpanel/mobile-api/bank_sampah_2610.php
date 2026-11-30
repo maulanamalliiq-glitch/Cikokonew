@@ -752,7 +752,16 @@ if($action==='entry_save'){
              SET item_name=?,weight_kg=?,amount_rp=?,updated_by=?
              WHERE id=? AND session_id=? AND member_user_id=? AND voided_at IS NULL');
             $q->execute([$item,$weight,$amount,$uid,$id,$sessionId,$memberId]);
-            if($q->rowCount()!==1)mobile_error('Baris tidak ditemukan atau tidak berubah.',409);
+            if($q->rowCount()!==1){
+                // MySQL may return zero for an identical retry. Accept only
+                // an existing, non-voided row in the same locked session/member.
+                $existing=$db->prepare('SELECT id FROM mobile_bank_sampah_entries_2610
+                    WHERE id=? AND session_id=? AND member_user_id=? AND voided_at IS NULL');
+                $existing->execute([$id,$sessionId,$memberId]);
+                if(!$existing->fetchColumn())mobile_error('Baris tidak ditemukan atau telah dibatalkan.',409);
+                $db->commit();
+                mobile_json(['ok'=>true,'id'=>$id,'message'=>'Data timbangan sudah tersimpan.']);
+            }
         }
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
