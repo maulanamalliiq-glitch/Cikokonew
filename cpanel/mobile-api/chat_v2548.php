@@ -207,10 +207,17 @@ if($action==='chat_v2548_photo'&&$method==='GET'){
  if(!$staff&&(string)$photo['owner_id']!==$myId)mobile_error('Tidak diizinkan',403);
  if(!preg_match('/^[a-f0-9]{40}\.(jpg|png|webp)$/D',(string)$photo['stored_name']))
    mobile_error('Format nama berkas tidak valid',404);
- $file=__DIR__.'/private/'.$photo['stored_name'];
- if(!is_file($file))mobile_error('Berkas tidak tersedia',404);
- header('Content-Type: '.$photo['mime']);
- header('Content-Length: '.filesize($file));
+ $directory=realpath(__DIR__.'/private');
+ $file=$directory===false?false:realpath($directory.DIRECTORY_SEPARATOR.$photo['stored_name']);
+ if($file===false||dirname($file)!==$directory||!is_file($file)||!is_readable($file))mobile_error('Berkas tidak tersedia',404);
+ $ext=strtolower(pathinfo((string)$photo['stored_name'],PATHINFO_EXTENSION));
+ $mime=['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp'][$ext]??null;
+ if($mime===null||$mime!==(string)$photo['mime'])mobile_error('Format foto tidak valid',415);
+ $size=filesize($file);
+ if($size===false)mobile_error('Berkas tidak tersedia',404);
+ header('Content-Type: '.$mime);
+ header('X-Content-Type-Options: nosniff');
+ header('Content-Length: '.$size);
  header('Cache-Control: private, no-store, max-age=0');
  readfile($file);exit;
 }
