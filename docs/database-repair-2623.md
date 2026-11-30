@@ -29,3 +29,8 @@ This uses one additive InnoDB ALTER, renaming old id to legacy_id and adding a n
 - Review missing keys on RT/RW officer audit, FKDM, PPSU, news comments, archive details and other tables individually. ID duplicates and existing foreign references need separate preflights. Backup tables may intentionally lack indexes.
 - The uploaded website and mobile API archives have not been verified against GitHub. Do not deploy the branch wholesale.
 - APK/AAB build version and source provenance must be reconciled with the current Play Store release before release 2623.
+
+## RT/RW pre-deployment gate
+Run `php scripts/db_repair_2623.php --require-rt-rw-compatible` against a private staging database. Exit 3 means the checked RT/RW column/key contract is incompatible; do not deploy the repository RT/RW route. This command performs no DDL and cannot be combined with repair flags. Exit 0 only means columns and keys are ready, not that historical signatures or authorization semantics are verified. The legacy history records contain decision, signature/stamp/content hashes and seal HMAC; do not reconstruct these from current signer profiles. Review the production API implementation and private file storage before migration.
+
+Secondary repairs are individually opt-in with `--apply-table=TABLE --maintenance-confirmed` after staging verification and a restore-tested backup. Only the four allowlisted tables are supported. FKDM, PPSU and comments must be empty; officer audit requires zero-only IDs and preserves their original values. The read-only report includes each candidate's eligibility. No production data or SQL dump is committed.
