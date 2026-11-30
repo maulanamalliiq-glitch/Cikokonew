@@ -36,3 +36,33 @@ catch(PDOException $e){db_check($e->getCode()==='23000','Unexpected duplicate ch
 db_check(ck2623_repair_tokens($db)['state']==='healthy','Second repair must be a no-op');
 db_check((int)ck2623_scalar($db,'SELECT COUNT(*) FROM mobile_tokens')===100,'Unexpected row count');
 echo "MariaDB token migration regression passed.\n";
+
+
+$db->exec('CREATE TABLE mobile_fkdm_reports (id BIGINT(20) UNSIGNED NOT NULL,user_id VARCHAR(80) NOT NULL,full_name VARCHAR(180) NOT NULL,member_number VARCHAR(80) NOT NULL,location VARCHAR(300) NOT NULL,activity TEXT NOT NULL,photos_json LONGTEXT NOT NULL,deleted_at DATETIME NULL,created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_ppsu_reports (id BIGINT(20) UNSIGNED NOT NULL,user_id VARCHAR(80) NOT NULL,name VARCHAR(180) NOT NULL,team VARCHAR(30) NOT NULL,work_date DATE NOT NULL,activity TEXT NOT NULL,photos_json LONGTEXT NOT NULL,created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,deleted_at DATETIME NULL) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_news_comments (id BIGINT(20) UNSIGNED NOT NULL,news_id VARCHAR(80) NOT NULL,user_id VARCHAR(80) NOT NULL,display_name VARCHAR(160) NOT NULL,parent_id BIGINT(20) UNSIGNED NULL,body TEXT NOT NULL,hidden TINYINT(1) NOT NULL DEFAULT 0,created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_rt_rw_officer_audit (id BIGINT(20) UNSIGNED NOT NULL,actor_id VARCHAR(80) NOT NULL,officer_id VARCHAR(80) NOT NULL,previous_area VARCHAR(20) NOT NULL,new_area VARCHAR(20) NOT NULL,created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec("INSERT INTO mobile_news_comments(id,news_id,user_id,display_name,body) VALUES(0,'fixture','fixture','fixture','fixture')");
+db_check(ck2623_secondary_plan($db,'mobile_news_comments')['state']==='blocked','Nonempty report must be blocked');
+try{ck2623_repair_secondary($db,'mobile_news_comments');throw new LogicException('Nonempty repair allowed');}
+catch(RuntimeException $e){db_check($e->getMessage()==='Secondary repair blocked by preflight.','Unexpected rejection');}
+$db->exec('DELETE FROM mobile_news_comments'); // disposable fixture only
+foreach(['mobile_fkdm_reports','mobile_ppsu_reports','mobile_news_comments'] as $table){
+    db_check(ck2623_secondary_plan($db,$table)['state']==='repairable','Empty fixture should be repairable');
+    db_check(ck2623_repair_secondary($db,$table)['rows_after']===0,'Empty repair changed rows');
+    db_check(ck2623_repair_secondary($db,$table)['state']==='healthy','Repeat repair must be a no-op');
+}
+$db->exec("INSERT INTO mobile_news_comments(news_id,user_id,display_name,body) VALUES('fixture','fixture','fixture','fixture')");
+db_check((int)$db->lastInsertId()>0,'New comment should get generated ID');
+$insert=$db->prepare('INSERT INTO mobile_rt_rw_officer_audit(id,actor_id,officer_id,previous_area,new_area) VALUES(0,?,?,?,?)');
+for($i=1;$i<=6;$i++)$insert->execute(['actor','officer-'.$i,'01','02']);
+$before=ck2623_rows($db,'SELECT actor_id,officer_id,previous_area,new_area,created_at FROM mobile_rt_rw_officer_audit ORDER BY officer_id');
+db_check(ck2623_repair_secondary($db,'mobile_rt_rw_officer_audit')['rows_after']===6,'Officer audit row count changed');
+$after=ck2623_rows($db,'SELECT actor_id,officer_id,previous_area,new_area,created_at FROM mobile_rt_rw_officer_audit ORDER BY officer_id');
+db_check($after===$before,'Officer audit values changed');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(DISTINCT id) FROM mobile_rt_rw_officer_audit')===6,'Audit IDs not unique');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(*) FROM mobile_rt_rw_officer_audit WHERE legacy_id=0 AND id>0')===6,'Legacy IDs not preserved');
+$db->exec("INSERT INTO mobile_rt_rw_officer_audit(actor_id,officer_id,previous_area,new_area) VALUES('actor','new','01','02')");
+db_check((int)$db->lastInsertId()>6,'New audit ID not generated');
+db_check(ck2623_repair_secondary($db,'mobile_rt_rw_officer_audit')['state']==='healthy','Second audit migration must not change data');
+echo "Secondary repair regression passed.\n";
