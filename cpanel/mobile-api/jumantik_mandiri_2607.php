@@ -200,8 +200,10 @@ if($action==='submit'){
     $raw=(string)($_POST['checks']??'');
     $checks=json_decode($raw,true);
     if(!is_array($checks)||count($checks)!==count(CKJM_CHECKS)||
-       array_keys($checks)!==CKJM_CHECKS)
+       array_diff(CKJM_CHECKS,array_keys($checks))||array_diff(array_keys($checks),CKJM_CHECKS))
         mobile_error('Semua pilihan pemeriksaan wajib diisi.',422);
+    // JSON object key order is not significant; persist in canonical order.
+    $checks=array_replace(array_fill_keys(CKJM_CHECKS,null),$checks);
     foreach(CKJM_CHECKS as $k){
         if(!in_array($checks[$k]??null,['ya','tidak'],true))
             mobile_error('Setiap pemeriksaan wajib Ya atau Tidak.',422);
@@ -222,6 +224,14 @@ if($action==='submit'){
         $id=(int)$db->lastInsertId();
     } catch(Throwable $e) {
         if($photo!==null)@unlink(__DIR__.'/private/'.$photo);
+        // Two submissions of the same client key may race. Only report success
+        // if the matching row already exists for this authenticated sender.
+        if($e instanceof PDOException&&$e->getCode()==='23000'){
+            $retry=$db->prepare('SELECT id FROM mobile_jumantik_mandiri_2607 WHERE user_id=? AND client_key=? LIMIT 1');
+            $retry->execute([$uid,$key]);
+            if($existing=$retry->fetchColumn())mobile_json(['ok'=>true,'id'=>(int)$existing,
+                'message'=>'Laporan telah diterima sebelumnya.','duplicate'=>true]);
+        }
         throw $e;
     }
     mobile_emit('jumantik_mandiri_status','Laporan Jumantik Mandiri diterima',
