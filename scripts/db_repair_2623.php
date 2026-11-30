@@ -110,6 +110,37 @@ function ck2623_repair_secondary(PDO $db,string $table):array {
     if($after['state']!=='healthy'||$remaining!==$plan['rows'])throw new RuntimeException('Secondary post-check failed.');
     return $after+['rows_before'=>$plan['rows'],'rows_after'=>$remaining];
 }
+/**
+ * Read-only release gate for the RT/RW route shipped in this repository.
+ * Never infer approval snapshots from legacy history or copy current signatures.
+ * Presence checks are necessary, not proof of semantic compatibility.
+ */
+function ck2623_rt_rw_contract(PDO $db):array {
+    $requirements=[
+      'mobile_rt_rw_letters'=>['id','user_id','applicant_name','rt','rw','subject','notes','form_json','status',
+          'rt_approved_by','rw_approved_by','rt_approved_at','rw_approved_at','rt_note','rw_note',
+          'rt_signature_name','rt_stamp_name','rw_signature_name','rw_stamp_name','created_at','updated_at'],
+      'mobile_rt_rw_signers'=>['user_id','signature_name','stamp_name','created_at','updated_at'],
+    ];
+    $tables=[];$blocked=false;
+    foreach($requirements as $table=>$required){
+        $cols=ck2623_columns($db,$table);
+        $indexes=ck2623_indexes($db,$table);
+        $missing=array_values(array_diff($required,array_keys($cols)));
+        $legacyMarkers=$table==='mobile_rt_rw_letters'?['applicant_id','rt_officer_id','rw_officer_id']:['officer_id','signature_file','stamp_file'];
+        $legacy=array_values(array_intersect($legacyMarkers,array_keys($cols)));
+        $key=$table==='mobile_rt_rw_letters'?'id':'user_id';
+        $primary=ck2623_unique_column($indexes,$key,true);
+        $auto=$table!=='mobile_rt_rw_letters'||str_contains(strtolower((string)($cols['id']['EXTRA']??'')),'auto_increment');
+        $ok=$cols&&!$missing&&!$legacy&&$primary&&$auto;
+        $blocked=$blocked||!$ok;
+        $tables[$table]=['state'=>$ok?'columns_ready':'blocked','missing_columns'=>$missing,'legacy_columns'=>$legacy,'required_primary_present'=>$primary,'required_auto_increment_present'=>$auto];
+    }
+    $history=ck2623_columns($db,'mobile_rt_rw_letter_history');
+    return ['state'=>$blocked?'blocked':'columns_ready','tables'=>$tables,
+        'legacy_history_present'=>(bool)$history,
+        'note'=>'Column and key checks only. Actual deployed API, historical decisions, document integrity and signed snapshots require separate review.'];
+}
 function ck2623_inventory(PDO $db): array {
     $rows=ck2623_rows($db,"SELECT t.TABLE_NAME,
       EXISTS(SELECT 1 FROM information_schema.STATISTICS s WHERE s.TABLE_SCHEMA=t.TABLE_SCHEMA AND s.TABLE_NAME=t.TABLE_NAME AND s.INDEX_NAME='PRIMARY') AS has_primary,
@@ -120,7 +151,7 @@ function ck2623_inventory(PDO $db): array {
     $signer=ck2623_columns($db,'mobile_rt_rw_signers');
     $missing=array_values(array_diff(['user_id','signature_name','stamp_name','created_at'],array_keys($signer)));
     $secondary=[];foreach(array_keys(ck2623_secondary_specs()) as $table)$secondary[$table]=ck2623_secondary_plan($db,$table);
-    return ['table_count'=>count($rows),'secondary_repair_candidates'=>$secondary,
+    return ['table_count'=>count($rows),'rt_rw_contract'=>ck2623_rt_rw_contract($db),'secondary_repair_candidates'=>$secondary,
         'without_primary'=>array_values(array_column(array_filter($rows,fn($r)=>!(int)$r['has_primary']),'TABLE_NAME')),
         'without_indexes'=>array_values(array_column(array_filter($rows,fn($r)=>!(int)$r['has_index']),'TABLE_NAME')),
         'id_without_auto_increment'=>array_values(array_column(array_filter($rows,fn($r)=>(int)$r['has_id']&&!(int)$r['id_auto']),'TABLE_NAME')),
@@ -148,13 +179,15 @@ function ck2623_repair_tokens(PDO $db): array {
 function ck2623_main(array $args): int {
     if(PHP_SAPI!=='cli')return 1;
     $apply=in_array('--apply-tokens',$args,true);
+    $gate=in_array('--require-rt-rw-compatible',$args,true);
     $secondary=null;
     foreach(array_slice($args,1) as $arg)if(str_starts_with($arg,'--apply-table=')){
         if($secondary!==null||$apply){fwrite(STDERR,"Choose one repair only.\n");return 2;}
         $secondary=substr($arg,14);
         if(!isset(ck2623_secondary_specs()[$secondary])){fwrite(STDERR,"Table not allowlisted.\n");return 2;}
     }
-    foreach(array_slice($args,1) as $arg)if(!in_array($arg,['--apply-tokens','--maintenance-confirmed'],true)&&!str_starts_with($arg,'--apply-table=')){fwrite(STDERR,"Unknown argument.\n");return 2;}
+    foreach(array_slice($args,1) as $arg)if(!in_array($arg,['--apply-tokens','--maintenance-confirmed','--require-rt-rw-compatible'],true)&&!str_starts_with($arg,'--apply-table=')){fwrite(STDERR,"Unknown argument.\n");return 2;}
+    if($gate&&($apply||$secondary!==null)){fwrite(STDERR,"Release gate is read-only.\n");return 2;}
     if(($apply||$secondary!==null)&&!in_array('--maintenance-confirmed',$args,true)){fwrite(STDERR,"Stop writers, verify a restore-tested backup, then explicitly confirm maintenance.\n");return 2;}
     $dsn=getenv('CIKOKO_DB_DSN');
     if(!$dsn||!str_starts_with($dsn,'mysql:')){fwrite(STDERR,"Set CIKOKO_DB_DSN, CIKOKO_DB_USER and CIKOKO_DB_PASSWORD locally.\n");return 2;}
@@ -162,7 +195,7 @@ function ck2623_main(array $args): int {
         $db=new PDO($dsn,(string)getenv('CIKOKO_DB_USER'),(string)getenv('CIKOKO_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
         $report=$apply?ck2623_repair_tokens($db):($secondary!==null?ck2623_repair_secondary($db,$secondary):ck2623_inventory($db));
         echo json_encode($report,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
-        return 0;
+        return $gate&&($report['rt_rw_contract']['state']??'blocked')!=='columns_ready'?3:0;
     }catch(Throwable $e){
         // SQL exceptions may contain actual data; do not print them into CI logs.
         fwrite(STDERR,"Database check or repair failed; review privately. No automatic rollback of DDL.\n");return 1;
