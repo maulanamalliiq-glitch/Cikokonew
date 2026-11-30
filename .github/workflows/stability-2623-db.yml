@@ -1,0 +1,42 @@
+name: Cikoko 2623 MariaDB migration safety
+on:
+  push:
+    branches: [fix/stability-security-2623]
+    paths:
+      - 'scripts/db_repair_2623.php'
+      - 'qa/db_repair_2623_test.php'
+      - '.github/workflows/stability-2623-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-root
+          MARIADB_DATABASE: cikoko_2623_test
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: synthetic-fixture
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      CIKOKO_DB_TEST: '1'
+      CIKOKO_DB_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=cikoko_2623_test;charset=utf8mb4'
+      CIKOKO_DB_USER: fixture
+      CIKOKO_DB_PASSWORD: synthetic-fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql
+          coverage: none
+      - run: php -l scripts/db_repair_2623.php && php -l qa/db_repair_2623_test.php
+      - run: php qa/db_repair_2623_test.php
