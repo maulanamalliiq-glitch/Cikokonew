@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/../scripts/db_repair_2623.php';
+// Synthetic disposable MariaDB only. Do not run against a production database.
+if(getenv('CIKOKO_DB_TEST')!=='1')throw new RuntimeException('Test opt-in required.');
+$db=new PDO((string)getenv('CIKOKO_DB_DSN'),(string)getenv('CIKOKO_DB_USER'),(string)getenv('CIKOKO_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+if(ck2623_scalar($db,'SELECT DATABASE()')!=='cikoko_2623_test')throw new RuntimeException('Dedicated test database required.');
+function db_check(bool $condition,string $message):void {if(!$condition)throw new RuntimeException($message);}
+$db->exec('CREATE TABLE mobile_tokens (
+ id BIGINT(20) UNSIGNED NOT NULL, token_hash CHAR(64) NOT NULL,
+ user_id VARCHAR(80) NOT NULL, username VARCHAR(100) NOT NULL,
+ user_role VARCHAR(40) NOT NULL, expires_at DATETIME NOT NULL,
+ created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+$insert=$db->prepare('INSERT INTO mobile_tokens(id,token_hash,user_id,username,user_role,expires_at) VALUES (0,?,?,?,?,?)');
+for($i=1;$i<=99;$i++)$insert->execute([hash('sha256','synthetic-token-'.$i),'fixture-'.$i,'fixture-'.$i,'warga','2030-01-01 00:00:00']);
+$before=ck2623_rows($db,'SELECT token_hash,user_id,username,user_role,expires_at,created_at FROM mobile_tokens ORDER BY token_hash');
+$plan=ck2623_token_plan($db);
+db_check($plan['state']==='repairable'&&$plan['rows']===99,'Legacy token preflight failed');
+db_check(in_array('mobile_tokens',ck2623_inventory($db)['without_primary'],true),'Inventory failed to identify unindexed table');
+$insert->execute([hash('sha256','synthetic-token-1'),'fixture-duplicate','fixture-duplicate','warga','2030-01-01 00:00:00']);
+db_check(ck2623_token_plan($db)['state']==='blocked','Duplicate token must block repair');
+try{ck2623_repair_tokens($db);throw new LogicException('Repair should have been blocked');}catch(RuntimeException $e){db_check($e->getMessage()==='Repair blocked by preflight.','Unexpected repair error');}
+$db->exec("DELETE FROM mobile_tokens WHERE user_id='fixture-duplicate'");
+$result=ck2623_repair_tokens($db);
+db_check($result['state']==='healthy'&&$result['rows_after']===99,'Repair result invalid');
+$after=ck2623_rows($db,'SELECT token_hash,user_id,username,user_role,expires_at,created_at FROM mobile_tokens ORDER BY token_hash');
+db_check($after===$before,'Existing token contents changed');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(DISTINCT id) FROM mobile_tokens')===99,'IDs not unique');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(*) FROM mobile_tokens WHERE id=0 OR legacy_id<>0')===0,'Legacy IDs not preserved or generated ID zero');
+$login=$db->prepare('INSERT INTO mobile_tokens(token_hash,user_id,username,user_role,expires_at) VALUES (?,?,?,?,?)');
+$login->execute([hash('sha256','synthetic-new'),'fixture-new','fixture-new','warga','2030-01-01 00:00:00']);
+db_check((int)$db->lastInsertId()>99,'New login did not get a generated ID');
+try{$login->execute([hash('sha256','synthetic-new'),'fixture-new','fixture-new','warga','2030-01-01 00:00:00']);throw new LogicException('Duplicate hash was accepted');}
+catch(PDOException $e){db_check($e->getCode()==='23000','Unexpected duplicate check error');}
+db_check(ck2623_repair_tokens($db)['state']==='healthy','Second repair must be a no-op');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(*) FROM mobile_tokens')===100,'Unexpected row count');
+echo "MariaDB token migration regression passed.\n";
