@@ -66,3 +66,20 @@ $db->exec("INSERT INTO mobile_rt_rw_officer_audit(actor_id,officer_id,previous_a
 db_check((int)$db->lastInsertId()>6,'New audit ID not generated');
 db_check(ck2623_repair_secondary($db,'mobile_rt_rw_officer_audit')['state']==='healthy','Second audit migration must not change data');
 echo "Secondary repair regression passed.\n";
+
+
+$db->exec('CREATE TABLE mobile_rt_rw_letters (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,applicant_id VARCHAR(80) NOT NULL,applicant_name VARCHAR(160) NOT NULL,applicant_address VARCHAR(600) NOT NULL,rt CHAR(3) NOT NULL,rw CHAR(3) NOT NULL,rt_officer_id VARCHAR(80) NOT NULL,rw_officer_id VARCHAR(80) NOT NULL,subject VARCHAR(180) NOT NULL,notes TEXT NOT NULL,form_json LONGTEXT NULL,status VARCHAR(25) NOT NULL DEFAULT "menunggu_rt",created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_rt_rw_signers (officer_id VARCHAR(80) NOT NULL,officer_role VARCHAR(20) NOT NULL,signature_file VARCHAR(90) NOT NULL,stamp_file VARCHAR(90) NOT NULL,updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_rt_rw_letter_history (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,letter_id BIGINT UNSIGNED NOT NULL,decision VARCHAR(25) NOT NULL,seal_hmac CHAR(64) NULL) ENGINE=InnoDB');
+$legacy=ck2623_rt_rw_contract($db);
+db_check($legacy['state']==='blocked'&&$legacy['legacy_history_present'],'Legacy RT/RW schema must block deployment');
+db_check(in_array('user_id',$legacy['tables']['mobile_rt_rw_letters']['missing_columns'],true),'Applicant column mismatch not detected');
+db_check(in_array('signature_file',$legacy['tables']['mobile_rt_rw_signers']['legacy_columns'],true),'Legacy signature column mismatch not detected');
+db_check(ck2623_inventory($db)['rt_rw_contract']===$legacy,'Inventory missing RT/RW release gate');
+db_check((int)ck2623_scalar($db,'SELECT COUNT(*) FROM mobile_rt_rw_letters')===0,'Read-only audit modified rows');
+// Replace synthetic fixtures only, to test the repository schema independently.
+$db->exec('DROP TABLE mobile_rt_rw_letters,mobile_rt_rw_signers');
+$db->exec('CREATE TABLE mobile_rt_rw_letters (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id VARCHAR(80) NOT NULL,applicant_name VARCHAR(180) NOT NULL,rt CHAR(2) NOT NULL,rw CHAR(2) NOT NULL,subject VARCHAR(240) NOT NULL,notes TEXT NOT NULL,form_json LONGTEXT NOT NULL,status VARCHAR(30) NOT NULL DEFAULT "menunggu_rt",rt_approved_by VARCHAR(80) NULL,rw_approved_by VARCHAR(80) NULL,rt_approved_at DATETIME NULL,rw_approved_at DATETIME NULL,rt_note TEXT NULL,rw_note TEXT NULL,rt_signature_name VARCHAR(90) NULL,rt_stamp_name VARCHAR(90) NULL,rw_signature_name VARCHAR(90) NULL,rw_stamp_name VARCHAR(90) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB');
+$db->exec('CREATE TABLE mobile_rt_rw_signers (user_id VARCHAR(80) PRIMARY KEY,signature_name VARCHAR(90) NOT NULL,stamp_name VARCHAR(90) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB');
+db_check(ck2623_rt_rw_contract($db)['state']==='columns_ready','Repository layout should pass column/key checks');
+echo "RT/RW compatibility gate regression passed.\n";
