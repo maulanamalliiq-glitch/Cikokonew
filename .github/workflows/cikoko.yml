@@ -2,7 +2,7 @@ name: Cikoko - Pemeriksaan dan Build APK AAB
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/stability-security-2623]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -54,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           find cpanel qa tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/pjlp_pdf_regression.php
           php qa/chat_runtime_2566_test.php
           php qa/chat_inbox_2563_test.php
           php qa/chat_hardcheck_2565_test.php
