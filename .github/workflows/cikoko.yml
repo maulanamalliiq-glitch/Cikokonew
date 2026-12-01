@@ -667,3 +667,57 @@ jobs:
                   report('SIGNING_INVALID: private key password or signing operation failed.')
                   raise SystemExit(1)
               report('SIGNING_READY: keystore, alias, certificate and both passwords verified. No APK/AAB built.')
+
+  staging-patch-2623:
+    name: Paket staging 2623 (bukan rilis produksi)
+    needs: verify
+    if: github.ref == 'refs/heads/fix/stability-security-2623' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buat patch allowlist tanpa data produksi
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json, zipfile, os
+          paths = [
+              'roles-lib.php',
+              'mobile-api/bootstrap.php',
+              'mobile-api/index.php',
+              'mobile-api/pjlp_leave_pdf.php',
+              'mobile-api/bank_sampah_2610.php',
+              'mobile-api/pppk_staff.php',
+              'mobile-api/cron_dispatch.php',
+              'mobile-api/jumantik_mandiri_2607.php',
+              'mobile-api/chat_v2548.php',
+              'site-v3/pages/berita-jumantik.php',
+          ]
+          out = Path('staging-dist')
+          out.mkdir(exist_ok=True)
+          records = []
+          with zipfile.ZipFile(out/'CikokoSmart-2623-STAGING.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for rel in paths:
+                  p = Path('cpanel')/rel
+                  assert p.is_file() and not p.is_symlink(), rel
+                  content = p.read_bytes()
+                  z.writestr('public_html/'+rel,content)
+                  records.append({'path':'public_html/'+rel,'sha256':hashlib.sha256(content).hexdigest()})
+              for rel in ['scripts/db_repair_2623.php','docs/database-repair-2623.md']:
+                  content = Path(rel).read_bytes()
+                  dest = 'outside-public_html/'+rel
+                  z.writestr(dest,content)
+                  records.append({'path':dest,'sha256':hashlib.sha256(content).hexdigest()})
+              z.writestr('MANIFEST.json',json.dumps({'status':'STAGING_ONLY','commit':os.environ['GITHUB_SHA'],'files':records,'excluded':['RT/RW service (legacy compatibility pending)','production database','private files','secrets','signing keys']},indent=2))
+              z.writestr('README-STAGING.txt','BUKAN PAKET PRODUKSI. Jangan ekstrak ke public_html aktif. Uji pada salinan staging. RT/RW belum digabung; pertahankan file RT/RW lama. Bandingkan setiap file dengan backup produksi. Script audit dan migrasi berada di luar public_html dan tidak berjalan otomatis. Backup teruji, penghentian writer dan pengujian integrasi diperlukan sebelum deployment.\n')
+          with zipfile.ZipFile(out/'CikokoSmart-2623-STAGING.zip') as z:
+              assert z.testzip() is None
+              assert len(z.namelist()) == len(paths)+4
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2623-STAGING-CPANEL
+          path: staging-dist/CikokoSmart-2623-STAGING.zip
+          if-no-files-found: error
+          retention-days: 30
