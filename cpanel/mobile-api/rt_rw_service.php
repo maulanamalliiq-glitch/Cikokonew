@@ -28,6 +28,23 @@ function cikoko_rt_password(array $row,string $provided):void {
         mobile_error('Konfirmasi password akun tidak sesuai.',403);
     }
 }
+/** Do not silently treat CREATE IF NOT EXISTS as a legacy schema migration. */
+function cikoko_rt_schema_missing(PDO $db):array {
+    $required=[
+        'mobile_rt_rw_letters'=>['id','user_id','applicant_name','rt','rw','subject','notes','form_json','status',
+            'rt_approved_by','rw_approved_by','rt_approved_at','rw_approved_at','rt_note','rw_note',
+            'rt_signature_name','rt_stamp_name','rw_signature_name','rw_stamp_name','created_at','updated_at'],
+        'mobile_rt_rw_signers'=>['user_id','signature_name','stamp_name','created_at','updated_at'],
+    ];
+    $missing=[];
+    $q=$db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+    foreach($required as $table=>$columns){
+        $q->execute([$table]);
+        $absent=array_values(array_diff($columns,$q->fetchAll(PDO::FETCH_COLUMN)));
+        if($absent)$missing[$table]=$absent;
+    }
+    return $missing;
+}
 function cikoko_rt_schema(PDO $db):void {
     static $done=false;
     if($done)return;
@@ -61,6 +78,17 @@ function cikoko_rt_schema(PDO $db):void {
     }catch(Throwable $e){
         error_log('RT/RW schema error '.$e->getMessage());
         mobile_error('Penyimpanan surat RT/RW belum tersedia. Hubungi administrator.',503);
+    }
+    try{
+        $missing=cikoko_rt_schema_missing($db);
+    }catch(Throwable $e){
+        error_log('[Cikoko RT_RW_SCHEMA] Column inspection failed.');
+        mobile_error('Struktur surat RT/RW belum dapat diperiksa. Hubungi administrator.',503);
+    }
+    if($missing){
+        // Log column names only, never citizen data or historical signature values.
+        error_log('[Cikoko RT_RW_SCHEMA] '.json_encode($missing,JSON_UNESCAPED_SLASHES));
+        mobile_error('Struktur database surat RT/RW belum kompatibel (RT_RW_SCHEMA). Hubungi administrator.',503);
     }
     $done=true;
 }
@@ -227,6 +255,9 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         }
         if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$saved['tanggal_lahir']))
             mobile_error('Format tanggal lahir harus YYYY-MM-DD.',422);
+        $birth=DateTimeImmutable::createFromFormat('!Y-m-d',$saved['tanggal_lahir'],new DateTimeZone('Asia/Jakarta'));
+        if(!$birth||$birth->format('Y-m-d')!==$saved['tanggal_lahir']||$birth>new DateTimeImmutable('today',new DateTimeZone('Asia/Jakarta')))
+            mobile_error('Tanggal lahir tidak valid.',422);
         $subject='Surat Pengantar RT/RW';
         $q=$db->prepare('INSERT INTO mobile_rt_rw_letters
           (user_id,applicant_name,rt,rw,subject,notes,form_json,status)
