@@ -7,6 +7,7 @@ import 'package:printing/printing.dart' show Printing, PdfPreview;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'cikoko_pjlp_sick_2624.dart';
 
 class CikokoPpsuLeaveHub extends StatefulWidget {
  final CikokoApi api;
@@ -389,6 +390,13 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
    const materialText.Text('CUTI PJLP / PPSU',style:TextStyle(fontWeight:FontWeight.bold,fontSize:21,color:Color(0xFF155997))),
    const materialText.Text('Kelurahan Cikoko · Kecamatan Pancoran'),
    const SizedBox(height:12),
+   if(widget.role=='pjlp'||admin)Card(child:ListTile(
+    leading:const Icon(Icons.medical_information_outlined),
+    title:materialText.Text(admin?'Verifikasi Surat Sakit PJLP':'Surat Sakit'),
+    trailing:const Icon(Icons.chevron_right),
+    onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>
+      CikokoPjlpSickPage(api:widget.api,role:widget.role))),
+   )),
    if(loading)const Center(child:CircularProgressIndicator()),
    if(error!=null)Card(child:ListTile(title:materialText.Text(error!),subtitle:const materialText.Text('Pastikan backend PHP dan database telah dipasang'),
     trailing:IconButton(onPressed:reload,icon:const Icon(Icons.refresh)))),
