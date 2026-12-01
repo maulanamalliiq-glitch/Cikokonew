@@ -66,6 +66,7 @@ jobs:
           php qa/role_permissions_smoke.php
           php qa/app_update_policy_2606_test.php
           php qa/jumantik_mandiri_2607_test.php
+          php qa/jumantik_public_page_2623_test.php
           php qa/google_login_2608_test.php
           php qa/google_login_errors_2615_test.php
           php qa/bank_sampah_2610_test.php
