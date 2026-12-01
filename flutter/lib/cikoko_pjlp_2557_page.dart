@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
 import 'cikoko_pjlp_location_picker.dart';
+import 'cikoko_pjlp_sick_2624.dart';
 
 class CikokoPjlp2557Page extends StatefulWidget {
   final CikokoApi api;
@@ -505,6 +506,15 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
         children: [
           Text(isPjlp ? 'Absensi dan Kinerja Saya' : 'Monitoring PJLP',
             style: Theme.of(context).textTheme.headlineSmall),
+          if (isPjlp || isAdmin || widget.role == 'admin_kelurahan')
+            Card(child: ListTile(
+              leading: const Icon(Icons.medical_information_outlined),
+              title: Text(isPjlp ? 'Surat Sakit' : 'Verifikasi Surat Sakit PJLP'),
+              subtitle: Text(isPjlp ? 'Unggah foto surat dokter' : 'Periksa surat sakit pegawai'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+                CikokoPjlpSickPage(api: widget.api, role: widget.role))),
+            )),
           OutlinedButton.icon(onPressed: selectMonth, icon: const Icon(Icons.calendar_month),
             label: Text('Periode $month')),
           if (isAdmin)
