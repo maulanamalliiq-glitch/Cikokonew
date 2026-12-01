@@ -2,7 +2,7 @@ name: Cikoko - Pemeriksaan dan Build APK AAB
 
 on:
   push:
-    branches: [main, fix/stability-security-2623]
+    branches: [main, fix/stability-security-2623, feat/pjlp-surat-sakit-2624]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -67,6 +67,7 @@ jobs:
           php qa/app_update_policy_2606_test.php
           php qa/jumantik_mandiri_2607_test.php
           php qa/jumantik_public_page_2623_test.php
+          php qa/pjlp_sick_2624_test.php
           php qa/google_login_2608_test.php
           php qa/google_login_errors_2615_test.php
           php qa/bank_sampah_2610_test.php
@@ -93,7 +94,7 @@ jobs:
     name: Build APK ARM64 dan AAB signed
     needs: verify
     if: >-
-      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_release) || (github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikokonew release 2610'))) || (github.ref == 'refs/heads/fix/stability-security-2623' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2623 staging candidate')
+      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_release) || (github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikokonew release 2610'))) || (github.ref == 'refs/heads/fix/stability-security-2623' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2623 staging candidate') || (github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2624 sick letter candidate')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -102,8 +103,8 @@ jobs:
       CIKOKO_KEY_PASSWORD: ${{ secrets.CIKOKO_KEY_PASSWORD }}
       CIKOKO_KEY_ALIAS: androidkey
       EXPECTED_CERT: 394633E6A2F4C91C150D81B228908562D230D763031A0A0C205618B9D669D4E5
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2.6.24' || github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2624' || github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
     steps:
       - uses: actions/checkout@v4
       - name: Periksa ketersediaan signing secrets
@@ -721,3 +722,22 @@ jobs:
           path: staging-dist/CikokoSmart-2623-STAGING.zip
           if-no-files-found: error
           retention-days: 30
+
+  sick-patch-2624:
+    name: Patch API Surat Sakit PJLP 2624 (staging)
+    needs: verify
+    if: github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          mkdir -p sick-patch/mobile-api
+          cp cpanel/mobile-api/pjlp_sick_2624.php cpanel/mobile-api/index.php sick-patch/mobile-api/
+          printf '%s\n' 'STAGING 2624. Backup terlebih dahulu. Bandingkan index.php dengan produksi; hanya gabungkan route pjlp_sick_ jika ada perubahan lokal. Tambah tabel khusus surat sakit otomatis saat endpoint dipakai. Tidak mengubah data cuti atau absensi. Butuh PHP GD dan izin CREATE TABLE. Uji dengan akun sintetis sebelum pemasangan.' > sick-patch/README.txt
+          (cd sick-patch && zip -qr "$GITHUB_WORKSPACE/CikokoSmart-2624-Surat-Sakit-STAGING.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2624-Surat-Sakit-CPANEL-STAGING
+          path: CikokoSmart-2624-Surat-Sakit-STAGING.zip
+          if-no-files-found: error
