@@ -1254,13 +1254,49 @@ async function unifiedReviewCenter(){
  const hint=node('p','Catatan: absensi harian dan laporan progres 0/50/100% adalah data monitoring. Tidak dibuat persetujuan baru bila Mobile API tidak mensyaratkannya.','ckp-hint');titleArea.append(hint);
 }
 
+function sickAdminPanel(data){
+ clear(workspace);exportRows=[];exportButton.hidden=true;
+ const panel=node('section',null,'ckp-form-card');panel.append(node('h3','Verifikasi Surat Sakit PJLP'),node('p','Periksa foto surat dokter dan tanggal. Persetujuan memotong saldo cuti sesuai hari kerja; penolakan tidak mengurangi saldo.','ckp-hint'));
+ const rows=Array.isArray(data.items)?data.items:[];
+ if(!rows.length)panel.append(node('p','Belum ada surat sakit.'));
+ for(const row of rows){
+  const id=Number(row.id);if(!Number.isSafeInteger(id)||id<1)continue;
+  const card=node('div',null,'ckp-form-card');
+  card.append(node('h4',String(row.employee_name||'PJLP')),node('p',portalDate(row.start_date)+' – '+portalDate(row.end_date)),node('p','Status: '+portalStatus(row.status)));
+  if(row.deducted_days!=null)card.append(node('p','Potongan cuti: '+String(row.deducted_days)+' hari kerja'));
+  if(row.status==='verified'&&row.deducted_days==null)card.append(node('p','Verifikasi lama: tidak dipotong otomatis.','ckp-hint'));
+  if(row.review_note)card.append(node('p','Catatan: '+String(row.review_note)));
+  const photoUrl=new URL(api,location.origin);photoUrl.searchParams.set('action','pjlp_sick_photo');photoUrl.searchParams.set('id',String(id));
+  let viewed=false;const preview=b('Buka foto surat sakit',()=>{
+    if(card.querySelector('img'))return;
+    const img=node('img');img.alt='Foto surat sakit';img.className='ckp-verify-photo';img.referrerPolicy='no-referrer';
+    img.addEventListener('load',()=>{viewed=true;approve.disabled=false;});
+    img.addEventListener('error',()=>{img.remove();viewed=false;approve.disabled=true;show('Foto surat sakit tidak dapat dibuka.',true);});
+    img.src=photoUrl.toString();card.append(img);
+  });card.append(preview);
+  const approve=b('Verifikasi & potong cuti',()=>decide('verified'),'ckp-btn ckp-btn-primary');approve.disabled=true;
+  const reject=b('Tolak',()=>decide('rejected'));
+  const decide=async decision=>{
+    if(decision==='verified'&&!viewed)return;
+    const note=prompt(decision==='rejected'?'Alasan penolakan (wajib)':'Catatan verifikasi (opsional)','');
+    if(note===null||(decision==='rejected'&&!note.trim()))return;
+    if(!confirm(decision==='verified'?'Verifikasi surat dan potong saldo cuti pegawai ini?':'Tolak surat ini tanpa memotong saldo cuti?'))return;
+    approve.disabled=true;reject.disabled=true;
+    try{const result=await request('pjlp_sick_review','POST',{id,decision,note:note.trim()});await openSelected();show(decision==='verified'?'Terverifikasi. Saldo cuti berkurang '+result.deducted_days+' hari.':'Surat ditolak. Saldo tetap.');}
+    catch(err){show(err.message,true);approve.disabled=!viewed;reject.disabled=false;}
+  };
+  if(row.status==='pending')card.append(approve,reject);
+  panel.append(card);
+ }
+ workspace.append(panel);
+}
 async function openSelected(){if(!selected)return;syncQuickMenu();closePortalLightbox();hideMessage();const action=selected.dataset.action;
  title.textContent=selected.textContent;desc.textContent=selected.dataset.description||'';document.getElementById('ckp-breadcrumb').textContent='Portal / '+selected.closest('[data-group]').dataset.group;
  nav.forEach(n=>n.classList.toggle('active',n===selected));clear(workspace);workspace.append(node('p','Memuat data bersama…','ckp-loading'));
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
  try{const params={};if(['pjlp_self_dashboard','pjlp_monitor_dashboard','pppk_staff_attendance_me'].includes(action))params.month=safeDate();
    const data=await request(action,'GET',null,params);if(selected.dataset.module==='account-admin')accountManager(data);
-   else if(selected.dataset.module==='role-access')rolesManager(data);else showData(data);
+   else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else showData(data);
    document.getElementById('ckp-api-status').textContent='Izin berhasil dimuat';
  }catch(err){clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));document.getElementById('ckp-api-status').textContent='Perlu pemeriksaan';}
 }
