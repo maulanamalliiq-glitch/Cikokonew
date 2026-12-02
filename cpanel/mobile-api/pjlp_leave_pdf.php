@@ -31,7 +31,7 @@ function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
  // The document names the responsible Lurah from the admin-maintained roster;
  // its administrative approval is separately recorded under the admin actor.
  $lurahSt=$db->query("SELECT user_id FROM pjlp_officials WHERE LOWER(title) LIKE '%lurah%' ORDER BY user_id LIMIT 1");
- $lurahUid=(string)($lurahSt->fetchColumn()?:'');
+ $lurahUid=(string)($r['lurah_user_id']??($lurahSt->fetchColumn()?:''));
  $lurah=$lurahUid?pjlp_valid_official($db,$lurahUid):null;
  if(!$draft&&(!$super||!$lurah||empty($super['qr_file'])||empty($lurah['qr_file'])))pjlp_fail('Data QR pejabat belum lengkap',503);
  $super=$super?:['title'=>'Kasi Ekonomi & Pembangunan','full_name'=>'','nip'=>''];
@@ -82,9 +82,9 @@ function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
  $t(397,788,'Kota Administrasi Jakarta Selatan',8);
  $center(470,777,'Di',8);$center(470,766,'Jakarta',8);
  $center(297,740,'SURAT CUTI PJLP KELURAHAN CIKOKO',10.5,true);
- $center(297,726,$draft?'DRAF - BELUM DISETUJUI LURAH':'Nomor : '.pjlp_pdf_safe((string)$r['official_number'],70),8);
+ $center(297,726,$draft?'DRAF - BELUM DISETUJUI FINAL':'Nomor : '.pjlp_pdf_safe((string)$r['official_number'],70),8);
  $t(42,710,'Pengajuan Surat : '.pjlp_print_date((string)$r['submitted_at'],true),8);
- $t(42,699,$draft?'Status : Menunggu keputusan Lurah':'Terverifikasi Surat : '.pjlp_print_date((string)$r['verified_at'],true),8);
+ $t(42,699,$draft?('Status : '.(($r['status']??'')==='pending_lurah'?'Menunggu Lurah':'Menunggu Kasi Ekbang')):'Terverifikasi Surat : '.pjlp_print_date((string)$r['verified_at'],true),8);
 
  // I. Employee profile.
  $header(678,622,'I. DATA PEGAWAI');
@@ -134,14 +134,23 @@ function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
  $center(442,357,pjlp_pdf_safe((string)$r['full_name'],37),8);
  $center(442,344,'ID PHL '.(string)$r['id_phl'],8);
 
- // VI. Kasi Ekonomi & Pembangunan: show standard decision columns.
- // No Kasi decision is recorded in the current one-stage Lurah approval flow,
- // therefore never forge a Kasi checkmark.
+ // VI. Kasi Ekbang: show only the recorded decision of the actual official.
  $header(322,195,'VI. PERTIMBANGAN KASI EKONOMI DAN PEMBANGUNAN');
  $ln(331,195,331,308);$ln(42,294,331,294);$ln(42,280,331,280);
  $ln(138,280,138,308);$ln(234,280,234,308);
  $center(90,298,'DISETUJUI',6.5);$center(186,298,'PERUBAHAN',6.5);$center(282,298,'DITANGGUHKAN',6.5);
- $field(48,270,'Keputusan Kasi: belum tercatat');
+ $kasiDecision='';$kasiReason='';
+ foreach($approvals as $approval){
+  if(($approval['stage']??'')==='supervisor'&&(string)($approval['actor_user_id']??'')===$supUid){
+   $kasiDecision=(string)$approval['decision'];$kasiReason=(string)$approval['reason'];
+  }
+ }
+ if(!$draft){
+  if($kasiDecision==='approve')$tick(88,288);
+  elseif($kasiDecision==='revision')$tick(184,288);
+  elseif($kasiDecision==='defer')$tick(280,288);
+ }
+ $field(48,270,$kasiDecision==='approve'?'Keputusan Kasi: disetujui':($kasiDecision!==''?'Keputusan Kasi: '.$kasiDecision:'Keputusan Kasi: belum tercatat'));
  $center(442,298,pjlp_pdf_safe((string)$super['title'],42),7.2);
  $center(442,215,pjlp_pdf_safe((string)$super['full_name'],38),7.6);
  $center(442,202,'NIP '.(string)$super['nip'],7.4);
@@ -164,7 +173,7 @@ function pjlp_pdf_build(PDO $db,array $r,bool $draft=false):string {
   elseif($lurahDecision==='revision')$tick(184,154);
   elseif($lurahDecision==='defer')$tick(280,154);
  }
- $field(48,136,$draft?'Menunggu keputusan Lurah':('Alasan: '.($lurahReason!==''?$lurahReason:'-')),51);
+ $field(48,136,$draft?'Draf tanpa QR dan tanda tangan':('Alasan: '.($lurahReason!==''?$lurahReason:'-')),51);
  $center(442,165,pjlp_pdf_safe((string)$lurah['title'],42),7.5);
  $center(442,60,pjlp_pdf_safe((string)$lurah['full_name'],38),7.6);
  $center(442,47,'NIP '.(string)$lurah['nip'],7.4);
