@@ -88,8 +88,8 @@ class _CikokoPjlpSickPageState extends State<CikokoPjlpSickPage> {
     if(busy)return;
     String note='';
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(approve?'Verifikasi surat sakit?':'Tolak surat sakit?'),
-      content:TextField(maxLength:500,onChanged:(v)=>note=v,decoration:InputDecoration(labelText:approve?'Catatan (opsional)':'Alasan penolakan')),
+      title:Text(approve?'Verifikasi dan potong cuti?':'Tolak surat sakit?'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[if(approve)const Text('Hari kerja pada surat ini akan mengurangi sisa cuti pegawai. Pastikan foto dan tanggal benar.'),TextField(maxLength:500,onChanged:(v)=>note=v,decoration:InputDecoration(labelText:approve?'Catatan (opsional)':'Alasan penolakan'))]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Batal')),
       FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Simpan'))]));
     if(ok!=true||!mounted)return;
@@ -97,8 +97,8 @@ class _CikokoPjlpSickPageState extends State<CikokoPjlpSickPage> {
     setState(()=>busy=true);
     var saved=false;
     try{
-      await widget.api.call('pjlp_sick_review',body:{'id':item['id'],'decision':approve?'verified':'rejected','note':note.trim()});
-      saved=true;message('Status surat sakit diperbarui.');
+      final result=await widget.api.call('pjlp_sick_review',body:{'id':item['id'],'decision':approve?'verified':'rejected','note':note.trim()});
+      saved=true;message(approve?'Terverifikasi. Cuti berkurang ${result['deducted_days']} hari.':'Surat ditolak. Saldo cuti tetap.');
     }catch(e){message(e);}
     finally{if(mounted)setState(()=>busy=false);}
     if(saved)await reload();
@@ -121,7 +121,7 @@ class _CikokoPjlpSickPageState extends State<CikokoPjlpSickPage> {
           OutlinedButton.icon(onPressed:busy?null:()=>pick(ImageSource.gallery),icon:const Icon(Icons.photo_library),label:const Text('Galeri')),
         ]),
         FilledButton.icon(onPressed:busy||photo==null?null:submit,icon:const Icon(Icons.upload_file),label:const Text('Kirim Surat Sakit')),
-        const Text('Tidak otomatis mengubah jatah cuti atau penilaian absensi.'),
+        const Text('Setelah admin memverifikasi, saldo cuti berkurang sesuai hari kerja. Absensi tidak berubah otomatis.'),
       ]))),
       if(busy)const LinearProgressIndicator(),
       if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
@@ -132,6 +132,8 @@ class _CikokoPjlpSickPageState extends State<CikokoPjlpSickPage> {
         Text('${item['employee_name']??'PJLP'}',style:Theme.of(context).textTheme.titleMedium),
         Text('${cikokoDateOnly(item['start_date'])} – ${cikokoDateOnly(item['end_date'])}'),
         Text(switch(item['status']){'verified'=>'Terverifikasi','rejected'=>'Ditolak',_=>'Menunggu verifikasi'}),
+        if(item['deducted_days']!=null)Text('Potongan cuti: ${item['deducted_days']} hari kerja'),
+        if(item['status']=='verified'&&item['deducted_days']==null)const Text('Verifikasi lama — tidak dipotong otomatis.'),
         if('${item['review_note']??''}'.isNotEmpty)Text('Catatan: ${item['review_note']}'),
         Wrap(spacing:8,children:[
           OutlinedButton.icon(onPressed:busy?null:()=>viewPhoto(item),icon:const Icon(Icons.image),label:const Text('Lihat surat')),
