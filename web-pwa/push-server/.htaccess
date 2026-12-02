@@ -1,0 +1,14 @@
+# Only the authenticated API is web-accessible.
+<IfModule mod_authz_core.c>
+Require all denied
+<Files "api.php">
+Require all granted
+</Files>
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order deny,allow
+Deny from all
+<Files "api.php">
+Allow from all
+</Files>
+</IfModule>
