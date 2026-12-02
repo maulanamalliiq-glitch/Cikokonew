@@ -306,6 +306,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     materialText.Text('ID PHL: '+e['id_phl'].toString()),
     materialText.Text('Jatah: '+(b?['allowance_days']?.toString()??'Belum diatur')+' hari'),
     materialText.Text('Terpakai: '+num(b?['used_days']).toString()+' hari; proses: '+num(b?['held_days']).toString()+' hari'),
+    if(num(b?['adjustment_days'])!=0)materialText.Text('Penyesuaian saldo (termasuk surat sakit): '+num(b?['adjustment_days']).toString()+' hari'),
     materialText.Text('Sisa tersedia: '+(b==null?'-':remaining.toString())+' hari'),
     const SizedBox(height:10),
     FilledButton.icon(onPressed:b==null?null:apply,icon:const Icon(Icons.add),label:const materialText.Text('Ajukan Cuti')),
@@ -394,8 +395,8 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     leading:const Icon(Icons.medical_information_outlined),
     title:materialText.Text(admin?'Verifikasi Surat Sakit PJLP':'Surat Sakit'),
     trailing:const Icon(Icons.chevron_right),
-    onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>
-      CikokoPjlpSickPage(api:widget.api,role:widget.role))),
+    onTap:()async{await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>
+      CikokoPjlpSickPage(api:widget.api,role:widget.role)));if(mounted)await reload();},
    )),
    if(loading)const Center(child:CircularProgressIndicator()),
    if(error!=null)Card(child:ListTile(title:materialText.Text(error!),subtitle:const materialText.Text('Pastikan backend PHP dan database telah dipasang'),
