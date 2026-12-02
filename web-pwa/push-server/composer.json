@@ -1,0 +1,13 @@
+{
+  "require": {
+    "php": ">=8.2",
+    "minishlink/web-push": "^9.0"
+  },
+  "config": {
+    "platform": {
+      "php": "8.4.0"
+    },
+    "allow-plugins": false,
+    "sort-packages": true
+  }
+}
