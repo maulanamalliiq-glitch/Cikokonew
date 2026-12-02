@@ -12,7 +12,7 @@ function ck_portal_actions(): array {
       'admin_reports','officer_reports','officer_report_detail','officer_report_photo',
       'officer_waris','territory_monitoring','archives','role_permissions',
       'accounts_list','admin_push_diagnostics','admin_push_accounts',
-      'pjlp_me','pjlp_calendar','pjlp_list','pjlp_admin_accounts','pjlp_officials',
+      'pjlp_sick_list','pjlp_sick_photo','pjlp_me','pjlp_calendar','pjlp_list','pjlp_admin_accounts','pjlp_officials',
       'pjlp_self_dashboard','pjlp_monitor_dashboard','pjlp_month_pdf','pjlp_team_pdf',
       'pjlp_daily_report_photo','pjlp_attendance_photo','pjlp_evidence_photo','pjlp_pdf',
       'pppk_list','pppk_detail','pppk_photo',
@@ -29,7 +29,7 @@ function ck_portal_actions(): array {
       'accounts_delete','role_permissions','profile_update','content_create','archive_create',
       'report','status','officer_report_decide','event_read','event_read_all',
       'chat_send','chat_reply','chat_presence','admin_push_send',
-      'pjlp_apply','pjlp_review','pjlp_balance_set','pjlp_employee_save',
+      'pjlp_sick_review','pjlp_apply','pjlp_review','pjlp_balance_set','pjlp_employee_save',
       'pjlp_holiday_set','pjlp_official_save','pjlp_number_set',
       'pjlp_attendance_submit','pjlp_daily_report_open','pjlp_daily_report_submit',
       'pjlp_schedule_save','pjlp_job_assign','pjlp_job_progress','pjlp_month_approve','pjlp_location_save',
@@ -105,6 +105,7 @@ function ck_portal_gateway(): never {
     if(in_array($action,['accounts_list','accounts_create','accounts_delete','accounts_password_reset',
       'accounts_status_update','accounts_email_update','role_permissions','admin_push_send','admin_push_accounts'],true)
        && $actor['user_role']!=='admin')ck_portal_fail(403,'Hanya Super Admin.');
+    if(in_array($action,['pjlp_sick_list','pjlp_sick_photo','pjlp_sick_review'],true)&&!in_array($actor['user_role'],['admin','admin_kelurahan'],true))ck_portal_fail(403,'Hanya Admin berwenang.');
     if(!function_exists('curl_init'))ck_portal_fail(503,'Ekstensi PHP cURL harus diaktifkan pada hosting.');
 
     require_once dirname(__DIR__,2).'/mobile-api/bootstrap.php';
