@@ -40,6 +40,8 @@ class File {
 class Directory {
   final String path;
   Directory(this.path);
+  // Browser equivalent of dart:io Directory.systemTemp, backed only by bounded memory.
+  static Directory get systemTemp => Directory('/cikoko-web-tmp');
   Future<bool> exists() async => true;
   Future<Directory> create({bool recursive = false}) async => this;
 }
