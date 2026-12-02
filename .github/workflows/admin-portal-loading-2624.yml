@@ -1,0 +1,46 @@
+name: Perbaikan portal admin 2624
+on:
+  push:
+    branches: [fix/admin-portal-loading-2624]
+    paths:
+      - 'cpanel/assets/js/cikoko-portal.js'
+      - 'cpanel/site-v3/pages/portal-hub.php'
+      - 'cpanel/site-v3/modules/portal-gateway.php'
+      - '.github/workflows/admin-portal-loading-2624.yml'
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Syntax checks
+        run: |
+          set -euo pipefail
+          node --check cpanel/assets/js/cikoko-portal.js
+          php -l cpanel/site-v3/pages/portal-hub.php
+          php -l cpanel/site-v3/modules/portal-gateway.php
+      - name: Validate retained gateway policy
+        run: |
+          php -r 'require "cpanel/site-v3/modules/portal-gateway.php"; $a=ck_portal_actions(); if(!isset($a["permissions"]["GET"],$a["role_permissions"]["POST"])||isset($a["login"])||isset($a["permissions"]["POST"]))exit(1);'
+      - name: Assemble direct public_html overlay
+        run: |
+          set -euo pipefail
+          mkdir -p patch/assets/js patch/site-v3/pages patch/site-v3/modules
+          cp cpanel/assets/js/cikoko-portal.js patch/assets/js/
+          cp cpanel/site-v3/pages/portal-hub.php patch/site-v3/pages/
+          cp cpanel/site-v3/modules/portal-gateway.php patch/site-v3/modules/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2624-FIX-PORTAL-ADMIN
+          path: patch/
+          if-no-files-found: error
+          retention-days: 30
