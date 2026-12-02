@@ -190,9 +190,12 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    $db->beginTransaction();
    $x=$db->prepare('SELECT id FROM pjlp_employees WHERE id=? FOR UPDATE');$x->execute([$employee]);
    if(!$x->fetchColumn())pjlp_fail('Pegawai tidak tersedia',404);
+   // Keep existing adjustments, including verified sick-day debits.
+   $adjust=$db->prepare('SELECT adjustment_days FROM pjlp_leave_balances WHERE employee_id=? AND leave_year=? FOR UPDATE');
+   $adjust->execute([$employee,$year]);$adjustment=(int)$adjust->fetchColumn();
    $reserved=$db->prepare("SELECT COALESCE(SUM(requested_days),0) FROM pjlp_leave_requests WHERE employee_id=? AND leave_year=? AND status IN ('approved','pending_admin','pending_supervisor','pending_lurah')");
    $reserved->execute([$employee,$year]);$used=(int)$reserved->fetchColumn();
-   if($allow<$used)pjlp_fail('Jatah tidak boleh lebih rendah dari cuti terpakai dan yang masih diproses');
+   if($allow+$adjustment<$used)pjlp_fail('Jatah tidak boleh lebih rendah dari cuti terpakai dan yang masih diproses');
    $s=$db->prepare('INSERT INTO pjlp_leave_balances(employee_id,leave_year,allowance_days,updated_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE allowance_days=VALUES(allowance_days),updated_by=VALUES(updated_by)');
    $s->execute([$employee,$year,$allow,$uid]);
    pjlp_audit($db,null,$uid,'balance_set',['employee_id'=>$employee,'year'=>$year,'days'=>$allow]);
@@ -270,6 +273,8 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
   $days=pjlp_days($db,$a,$z);
   if($days<1)pjlp_fail('Rentang tanggal tidak memiliki hari kerja');
   $year=(int)$a->format('Y');
+  require_once __DIR__.'/pjlp_sick_2624.php';
+  ck_sick_schema($db); // DDL must run before entering the transaction.
   // Named lock serializes all leave submissions across different employees.
   // Do not use a per-employee lock: that would permit simultaneous double booking.
   $calendarLock=false;
@@ -284,6 +289,10 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    $used=$db->prepare("SELECT COALESCE(SUM(requested_days),0) FROM pjlp_leave_requests WHERE employee_id=? AND leave_year=? AND status IN ('approved','pending_admin','pending_supervisor','pending_lurah')");
    $used->execute([(int)$self['id'],$year]);
    if($days+(int)$used->fetchColumn()>(int)$brow['allowance_days']+(int)$brow['adjustment_days'])pjlp_fail('Sisa cuti tidak mencukupi');
+   // Sick days and annual leave cannot debit the same date range twice.
+   $sickOverlap=$db->prepare("SELECT s.id FROM pjlp_sick_letters_2624 s JOIN pjlp_sick_deductions_2625 d ON d.sick_id=s.id WHERE s.user_id=? AND s.start_date<=? AND s.end_date>=? LIMIT 1");
+   $sickOverlap->execute([$uid,$z->format('Y-m-d'),$a->format('Y-m-d')]);
+   if($sickOverlap->fetchColumn())pjlp_fail('Tanggal sudah tercatat sebagai surat sakit terverifikasi.',409);
    // Exclusive calendar: pending and approved requests reserve their full date range,
    // including weekends and holidays inside that range. Rejected/deferred/revision
    // requests release their dates for another employee.
