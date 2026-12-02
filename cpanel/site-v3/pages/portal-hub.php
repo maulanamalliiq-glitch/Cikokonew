@@ -25,6 +25,7 @@ $catalog=[
  ['id'=>'pjlp-attendance','title'=>'Absensi & laporan harian PJLP','desc'=>'Rekap kehadiran, foto kemajuan 0/50/100%, shift dan dinas luar','action'=>'pjlp_self_dashboard','roles'=>['pjlp'],'group'=>'Pegawai'],
  ['id'=>'pjlp-monitor','title'=>'Rekap seluruh PJLP','desc'=>'Pemantauan bulanan PJLP sesuai lingkup supervisor/Admin','action'=>'pjlp_monitor_dashboard','roles'=>['admin','admin_kelurahan','asn'],'group'=>'Pegawai'],
  ['id'=>'pjlp-leave','title'=>'Cuti PJLP saya','desc'=>'Pengajuan, saldo, dan status cuti PJLP','action'=>'pjlp_me','roles'=>['pjlp'],'group'=>'Pegawai'],
+ ['id'=>'pjlp-sick-admin','title'=>'Verifikasi Surat Sakit PJLP','desc'=>'Periksa foto surat dokter dan potong saldo cuti setelah disetujui','action'=>'pjlp_sick_list','roles'=>['admin','admin_kelurahan'],'group'=>'Pegawai'],
  ['id'=>'pjlp-leave-admin','title'=>'Pengajuan cuti PJLP','desc'=>'Daftar dan status permohonan untuk Admin','action'=>'pjlp_list','roles'=>['admin','admin_kelurahan'],'group'=>'Pegawai'],
  ['id'=>'pppk-attendance','title'=>'Absensi PPPK','desc'=>'Pencatatan kehadiran PPPK yang terpisah dari PJLP','action'=>'pppk_staff_attendance_me','roles'=>['pppk'],'group'=>'Pegawai'],
  ['id'=>'pppk-daily','title'=>'Laporan harian PPPK','desc'=>'Kegiatan dan laporan harian PPPK','action'=>'pppk_staff_attendance_me','roles'=>['pppk'],'group'=>'Pegawai'],
