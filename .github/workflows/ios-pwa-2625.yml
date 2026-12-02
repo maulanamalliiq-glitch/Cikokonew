@@ -1,15 +1,17 @@
-name: iPhone PWA - shared Flutter 2625
+name: iPhone PWA - shared Flutter 2626
 on:
   push:
-    branches: [feat/ios-pwa-flutter-2625]
+    branches: [feat/pjlp-two-stage-2626]
     paths:
       - 'web-pwa/**'
+      - 'flutter/lib/**'
+      - 'cpanel/mobile-api/pjlp_leave*.php'
       - '.github/workflows/ios-pwa-2625.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ios-pwa-2625
+  group: ios-pwa-2626
   cancel-in-progress: true
 jobs:
   build:
@@ -39,7 +41,7 @@ jobs:
           help="$(flutter build web --help)"
           if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
           if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
-          flutter build web --release --base-href /app/ --build-name=2.6.25 --build-number=2625 "${extra[@]}"
+          flutter build web --release --base-href /app/ --build-name=2.6.26 --build-number=2626 "${extra[@]}"
           cp web/.htaccess build/web/.htaccess
           cp web/sw.js build/web/sw.js
           cp web/sw.js build/web/service-worker.js
@@ -77,10 +79,8 @@ jobs:
         run: |
           mkdir -p patch/app
           cp -a flutter/build/web/. patch/app/
-          mkdir -p patch/mobile-api/webpush2625
-          cp -a web-pwa/push-server/. patch/mobile-api/webpush2625/
-          rm patch/mobile-api/webpush2625/test.php
-          cp cpanel/mobile-api/pjlp_sick_2624.php patch/mobile-api/
+          mkdir -p patch/mobile-api
+          cp cpanel/mobile-api/pjlp_leave.php cpanel/mobile-api/pjlp_leave_pdf.php patch/mobile-api/
       - name: Browser startup smoke test with synthetic API only
         run: |
           set -euo pipefail
@@ -93,7 +93,7 @@ jobs:
           node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-WebPush-2625-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-2626-CUTI-DUA-TAHAP-SIAP-EKSTRAK
           path: patch/
           include-hidden-files: true
           if-no-files-found: error
@@ -101,6 +101,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CikokoSmart-iPhone-2625-browser-preview
+          name: CikokoSmart-iPhone-2626-browser-preview
           path: /tmp/ck-browser-test/preview.png
           if-no-files-found: ignore
