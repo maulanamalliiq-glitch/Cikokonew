@@ -29,6 +29,7 @@ jobs:
         run: |
           python3 -m pip install Pillow
           python3 web-pwa/prepare.py
+          python3 web-pwa/prepare_push.py
       - name: Compile same Flutter screens for Safari and Chrome
         working-directory: flutter
         run: |
@@ -48,7 +49,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,json
           p=pathlib.Path('flutter/build/web')
-          for name in ['index.html','main.dart.js','flutter_bootstrap.js','manifest.json','icons/Icon-180.png','icons/Icon-192.png','icons/Icon-512.png','sw.js','.htaccess','assets/assets/logo.png','assets/assets/kantor-cikoko.jpg']:
+          for name in ['index.html','main.dart.js','flutter_bootstrap.js','manifest.json','push-client.js','icons/Icon-180.png','icons/Icon-192.png','icons/Icon-512.png','sw.js','.htaccess','assets/assets/logo.png','assets/assets/kantor-cikoko.jpg']:
               assert (p/name).is_file(), name
           assert '<base href="/app/">' in (p/'index.html').read_text()
           m=json.loads((p/'manifest.json').read_text())
@@ -56,10 +57,30 @@ jobs:
           assert 'caches.open' not in (p/'sw.js').read_text()
           print('Static packaging verified; no PHP, database, or root website changes.')
           PY
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, mbstring, openssl, gmp
+          tools: composer:v2
+      - name: Check Web Push server and worker (no live delivery)
+        run: |
+          set -euo pipefail
+          for f in web-pwa/push-server/*.php cpanel/mobile-api/pjlp_sick_2624.php; do php -l "$f"; done
+          node --check web-pwa/push-client.js
+          node --check web-pwa/push-worker.js
+          node web-pwa/push-worker-test.cjs
+          cd web-pwa/push-server
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          composer audit --no-dev
+          php test.php
       - name: Assemble direct public_html overlay
         run: |
           mkdir -p patch/app
           cp -a flutter/build/web/. patch/app/
+          mkdir -p patch/mobile-api/webpush2625
+          cp -a web-pwa/push-server/. patch/mobile-api/webpush2625/
+          rm patch/mobile-api/webpush2625/test.php
+          cp cpanel/mobile-api/pjlp_sick_2624.php patch/mobile-api/
       - name: Browser startup smoke test with synthetic API only
         run: |
           set -euo pipefail
@@ -72,7 +93,7 @@ jobs:
           node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-Flutter-2625-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-WebPush-2625-SIAP-EKSTRAK
           path: patch/
           include-hidden-files: true
           if-no-files-found: error
