@@ -31,7 +31,7 @@ class _CikokoWebPushPanelState extends State<CikokoWebPushPanel>{
   setState(()=>busy=true);
   try{final result=enable?_enable(widget.token.toJS):_disable(widget.token.toJS);
    final msg=(await result.toDart).toDart;
-   if(mounted)setState(()=>status=msg);
+   if(mounted)setState((){status=msg;if(!enable)ready=false;});
   }catch(_){if(mounted)setState(()=>status='Notifikasi belum berhasil diubah.');}
   finally{if(mounted)setState(()=>busy=false);}
  }
