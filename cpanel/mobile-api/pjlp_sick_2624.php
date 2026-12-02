@@ -102,6 +102,14 @@ function ck_sick_verify(PDO $db,int $id,string $uid,string $note,string $decisio
     finally{if($lock)$db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");}
 }
 
+// Personal inbox events drive Android FCM and the independent iPhone Web Push dispatcher.
+function ck_sick_notify_reviewers():void {
+    try {
+        $ids=['admin'=>true];
+        foreach(db_read('portal_users') as $u)if(is_array($u)&&!empty($u['active'])&&($u['role']??'')==='admin_kelurahan'&&!empty($u['id']))$ids[(string)$u['id']]=true;
+        foreach(array_keys($ids) as $id)mobile_emit('pjlp_sick','Surat sakit PJLP baru','Ada dokumen menunggu verifikasi.','personal',(string)$id);
+    }catch(Throwable $e){error_log('Cikoko sick notification unavailable.');}
+}
 function ck_sick_dispatch(string $action,string $method):void {
     $actor=mobile_auth();$access=ck_sick_role($actor);$uid=(string)$actor['user_id'];
     if($access==='')mobile_error('Akses surat sakit tidak diizinkan.',403);
@@ -132,11 +140,12 @@ function ck_sick_dispatch(string $action,string $method):void {
         if($name==='')mobile_error('Akun PJLP tidak ditemukan.',403);
         $hash=hash('sha256',$photo);
         $q=$db->prepare('INSERT INTO pjlp_sick_letters_2624(user_id,employee_name,start_date,end_date,client_key,photo_sha,photo) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
-        $q->execute([$uid,$name,$from,$to,$key,$hash,$photo]);
+        $q->execute([$uid,$name,$from,$to,$key,$hash,$photo]);$created=$q->rowCount()===1;
         $id=(int)$db->lastInsertId();
         $check=$db->prepare('SELECT start_date,end_date,photo_sha FROM pjlp_sick_letters_2624 WHERE id=? AND user_id=?');
         $check->execute([$id,$uid]);$stored=$check->fetch();
         if(!$stored||$stored['start_date']!==$from||$stored['end_date']!==$to||!hash_equals($stored['photo_sha'],$hash))mobile_error('Pengiriman berbeda. Pilih ulang foto.',409);
+        if($created)ck_sick_notify_reviewers();
         mobile_json(['ok'=>true,'id'=>$id]);
     }
     if($action==='pjlp_sick_photo'){
@@ -153,5 +162,10 @@ function ck_sick_dispatch(string $action,string $method):void {
     if($id<1||!in_array($decision,['verified','rejected'],true)||($decision==='rejected'&&$note===''))mobile_error('Keputusan atau alasan penolakan tidak valid.',422);
     try{$days=ck_sick_verify($db,$id,$uid,$note,$decision);}
     catch(DomainException $e){mobile_error($e->getMessage(),in_array($e->getCode(),[409,422,503],true)?$e->getCode():422);}
+    // The decision is committed already; a notification failure cannot undo or double-charge it.
+    try{
+        $q=$db->prepare('SELECT user_id FROM pjlp_sick_letters_2624 WHERE id=?');$q->execute([$id]);$owner=(string)$q->fetchColumn();
+        if($owner!=='')mobile_emit('pjlp_sick','Pembaruan surat sakit PJLP','Buka Cikoko Smart untuk melihat hasil verifikasi.','personal',$owner);
+    }catch(Throwable $e){error_log('Cikoko sick decision notification unavailable.');}
     mobile_json(['ok'=>true,'deducted_days'=>$days]);
 }
