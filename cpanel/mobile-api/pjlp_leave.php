@@ -31,6 +31,43 @@ function pjlp_valid_official(PDO $db,string $uid):?array {
  $s=$db->prepare('SELECT * FROM pjlp_officials WHERE user_id=?');
  $s->execute([$uid]);return $s->fetch(PDO::FETCH_ASSOC)?:null;
 }
+// Resolve the single active official from the existing QR Pejabat roster.
+function pjlp_route_officials(PDO $db):array {
+ $accounts=[];foreach(db_read('portal_users') as $p)if(is_array($p)&&!empty($p['active']))$accounts[(string)($p['id']??'')]=$p;
+ $ek=[];$lr=[];
+ foreach($db->query('SELECT * FROM pjlp_officials')->fetchAll(PDO::FETCH_ASSOC) as $o){
+  $id=(string)$o['user_id'];$role=(string)($accounts[$id]['role']??'');$title=(string)$o['title'];
+  if(in_array($role,['asn','admin_kelurahan'],true)&&preg_match('/\bkasi\b.*(?:ekbang|ekonomi.*pembangunan)/iu',$title))$ek[]=$o;
+  if($role==='lurah'&&preg_match('/\blurah\b/iu',$title))$lr[]=$o;
+ }
+ return ['ekbang'=>count($ek)===1?$ek[0]:null,'lurah'=>count($lr)===1?$lr[0]:null];
+}
+function pjlp_supervisor_approved(PDO $db,int $id,string $ekbang):bool {
+ if($ekbang==='')return false;
+ $q=$db->prepare("SELECT actor_user_id,decision FROM pjlp_leave_approvals WHERE request_id=? AND stage='supervisor' ORDER BY id DESC LIMIT 1");
+ $q->execute([$id]);$a=$q->fetch(PDO::FETCH_ASSOC);
+ return $a&&$a['decision']==='approve'&&(string)$a['actor_user_id']===$ekbang;
+}
+function pjlp_effective_status(string $status,bool $ekbangApproved):string {
+ if(in_array($status,['pending_admin','pending_supervisor','pending_lurah'],true))return $status==='pending_lurah'&&$ekbangApproved?'pending_lurah':'pending_supervisor';
+ return $status;
+}
+function pjlp_review_stage(string $status,string $uid,string $role,array $route):string {
+ if($status==='pending_supervisor'&&in_array($role,['asn','admin_kelurahan'],true)&&$uid!==''&&$uid===(string)($route['ekbang']['user_id']??''))return 'supervisor';
+ if($status==='pending_lurah'&&$role==='lurah'&&$uid!==''&&$uid===(string)($route['lurah']['user_id']??''))return 'lurah';
+ return '';
+}
+function pjlp_route_status(PDO $db,array $r,array $route):string {
+ return pjlp_effective_status((string)$r['status'],pjlp_supervisor_approved($db,(int)$r['id'],(string)($route['ekbang']['user_id']??'')));
+}
+function pjlp_require_route(array $route):void {
+ if(!$route['ekbang']||!$route['lurah'])pjlp_fail('Admin harus menghubungkan satu akun Kasi Ekonomi dan Pembangunan aktif serta satu akun Lurah aktif di menu QR Pejabat.',409);
+}
+// Critical routing events are inserted inside the same transaction as the decision.
+function pjlp_route_notify(PDO $db,string $recipient,string $title,string $message):void {
+ $s=$db->prepare("INSERT INTO mobile_events(category,title,message,audience,recipient) VALUES('leave',?,?,'personal',?)");
+ $s->execute([$title,$message,$recipient]);
+}
 function pjlp_days(PDO $db,DateTimeImmutable $start,DateTimeImmutable $end):int {
  $s=$db->prepare('SELECT holiday_date FROM pjlp_holidays WHERE holiday_date BETWEEN ? AND ?');
  $s->execute([$start->format('Y-m-d'),$end->format('Y-m-d')]);
@@ -104,6 +141,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
  $staff=in_array($role,['ppsu','pjlp','lurah','asn','admin','admin_kelurahan'],true);
  if(!$staff)pjlp_fail('Fitur ini hanya untuk petugas PPSU dan pejabat berwenang',403);
  $self=in_array($role,['ppsu','pjlp'],true)?pjlp_employee($db,$uid):null;
+ $route=in_array($action,['pjlp_list','pjlp_apply','pjlp_review','pjlp_preview','pjlp_pdf'],true)?pjlp_route_officials($db):[];
  if($action==='pjlp_me'&&$method==='GET'){
   if(!in_array($role,['ppsu','pjlp'],true))pjlp_fail('Hanya untuk akun PPSU',403);
   $balance=null;
@@ -133,13 +171,18 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    if(!$self)mobile_json(['ok'=>true,'items'=>[]]);
    $s=$db->prepare('SELECT r.* FROM pjlp_leave_requests r WHERE r.employee_id=? ORDER BY r.id DESC LIMIT 150');
    $s->execute([(int)$self['id']]);
-  }elseif($admin||$role==='lurah'){
+  }elseif($admin||$role==='lurah'||$uid===(string)($route['ekbang']['user_id']??'')){
    $s=$db->query('SELECT r.*,e.full_name,e.id_phl,e.supervisor_user_id FROM pjlp_leave_requests r JOIN pjlp_employees e ON e.id=r.employee_id ORDER BY r.id DESC LIMIT 300');
   }else{
-   $s=$db->prepare('SELECT r.*,e.full_name,e.id_phl,e.supervisor_user_id FROM pjlp_leave_requests r JOIN pjlp_employees e ON e.id=r.employee_id WHERE e.supervisor_user_id=? ORDER BY r.id DESC LIMIT 150');
-   $s->execute([$uid]);
+   mobile_json(['ok'=>true,'items'=>[],'reviewer'=>'']);
   }
-  mobile_json(['ok'=>true,'items'=>$s->fetchAll(PDO::FETCH_ASSOC)]);
+  $items=$s->fetchAll(PDO::FETCH_ASSOC);
+  foreach($items as &$item){
+   $item['status']=pjlp_route_status($db,$item,$route);
+   $item['review_stage']=pjlp_review_stage($item['status'],$uid,$role,$route);
+  }unset($item);
+  $reviewer=$uid===(string)($route['ekbang']['user_id']??'')?'supervisor':($uid===(string)($route['lurah']['user_id']??'')?'lurah':'');
+  mobile_json(['ok'=>true,'items'=>$items,'reviewer'=>$reviewer,'route_ready'=>!!($route['ekbang']&&$route['lurah'])]);
  }
  if($action==='pjlp_admin_accounts'&&$method==='GET'){
   if(!$admin)pjlp_fail('Akses admin diperlukan',403);
@@ -266,6 +309,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
  }
  if($action==='pjlp_apply'&&$method==='POST'){
   if(!in_array($role,['ppsu','pjlp'],true)||!$self)pjlp_fail('Admin harus mendaftarkan akun PPSU Anda terlebih dahulu',403);
+  pjlp_require_route($route);
   $b=mobile_body();$a=pjlp_date((string)($b['start_date']??''));$z=pjlp_date((string)($b['end_date']??''));
   if(!$a||!$z||$z<$a||$a->format('Y')!==$z->format('Y')||$z->diff($a)->days>90)pjlp_fail('Rentang tanggal cuti tidak valid (maksimal 90 hari, satu tahun kalender)');
   $reason=mobile_text($b['reason']??'',1000);$addr=mobile_text($b['leave_address']??'',500);$phone=mobile_text($b['phone']??'',40);
@@ -299,14 +343,13 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    $overlap=$db->prepare("SELECT r.id,e.full_name FROM pjlp_leave_requests r JOIN pjlp_employees e ON e.id=r.employee_id WHERE r.start_date<=? AND r.end_date>=? AND r.status IN ('approved','pending_admin','pending_supervisor','pending_lurah') ORDER BY r.start_date,r.id LIMIT 1");
    $overlap->execute([$z->format('Y-m-d'),$a->format('Y-m-d')]);
    if($overlap->fetch(PDO::FETCH_ASSOC))pjlp_fail('Tanggal cuti sudah dipesan pegawai lain atau masih menunggu persetujuan. Pilih tanggal lain.',409);
-   $save=$db->prepare("INSERT INTO pjlp_leave_requests(employee_id,leave_year,start_date,end_date,requested_days,reason,leave_address,phone,status) VALUES(?,?,?,?,?,?,?,?, 'pending_lurah')");
+   $save=$db->prepare("INSERT INTO pjlp_leave_requests(employee_id,leave_year,start_date,end_date,requested_days,reason,leave_address,phone,status) VALUES(?,?,?,?,?,?,?,?, 'pending_supervisor')");
    $save->execute([(int)$self['id'],$year,$a->format('Y-m-d'),$z->format('Y-m-d'),$days,$reason,$addr,$phone]);
    $id=(int)$db->lastInsertId();
-   pjlp_audit($db,$id,$uid,'submitted',['days'=>$days]);
+   pjlp_audit($db,$id,$uid,'submitted',['days'=>$days,'route'=>'ekbang_then_lurah','ekbang_user_id'=>$route['ekbang']['user_id']]);
+   pjlp_route_notify($db,(string)$route['ekbang']['user_id'],'Persetujuan cuti PJLP - Kasi Ekbang','Pengajuan nomor '.$id.' menunggu pertimbangan Kasi Ekbang.');
    $db->commit();
    $db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");$calendarLock=false;
-   pjlp_notify($db,'admin','Cuti PJLP baru','Pengajuan cuti nomor '.$id.' diterima dan menunggu keputusan Lurah');
-   foreach($db->query("SELECT user_id FROM pjlp_officials WHERE LOWER(title) LIKE '%lurah%'")->fetchAll(PDO::FETCH_COLUMN) as $lurahUid)pjlp_notify($db,(string)$lurahUid,'Persetujuan cuti PJLP','Pengajuan cuti nomor '.$id.' menunggu keputusan Lurah');
    mobile_json(['ok'=>true,'id'=>$id,'requested_days'=>$days]);
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
   finally{if($calendarLock)$db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");}
@@ -326,13 +369,11 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    }
    $db->beginTransaction();$r=pjlp_request($db,$id,true);
    if(!$r)pjlp_fail('Pengajuan tidak ditemukan',404);
-   // Satu tahap: admin Kelurahan memberi keputusan langsung, tanpa antrean akun atasan/Lurah.
-   // Data pejabat pada formulir adalah referensi jabatan; keputusan elektronik dicatat atas nama admin.
-   $off=pjlp_valid_official($db,$uid);
-   if($role!=='lurah'||!$off||!preg_match('/lurah/i',(string)$off['title'])||!in_array((string)$r['status'],['pending_admin','pending_supervisor','pending_lurah'],true))
-    pjlp_fail('Hanya akun Lurah terdaftar yang dapat memutuskan pengajuan yang masih diproses',403);
-   $stage='lurah';
-   $next=$decision==='approve'?'approved':(['revision'=>'revision','defer'=>'deferred','reject'=>'rejected'][$decision]);
+   pjlp_require_route($route);
+   $status=pjlp_route_status($db,$r,$route);
+   $stage=pjlp_review_stage($status,$uid,$role,$route);
+   if($stage==='')pjlp_fail('Pengajuan belum berada pada tahap persetujuan Anda atau akun tidak berwenang.',403);
+   $next=$decision==='approve'?($stage==='supervisor'?'pending_lurah':'approved'):(['revision'=>'revision','defer'=>'deferred','reject'=>'rejected'][$decision]);
    if($next==='approved'){
     // Nomor baru hanya boleh dihasilkan setelah keputusan Lurah; nomor lama tetap tersimpan.
     $max=34;
@@ -345,11 +386,8 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
     $numSt->execute([$number,$id]);
     pjlp_audit($db,$id,$uid,'letter_number_set',['number'=>$number,'by'=>'lurah']);
     $r['official_number']=$number;
-    $sup=pjlp_valid_official($db,(string)$r['supervisor_user_id']);
-    $lurahRow=$db->query("SELECT user_id FROM pjlp_officials WHERE LOWER(title) LIKE '%lurah%' ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-    $lurah=$lurahRow?pjlp_valid_official($db,(string)$lurahRow['user_id']):null;
-    if(!$sup||!$lurah||!preg_match('/kasi.*ekonomi.*pembangunan/i',(string)$sup['title']))pjlp_fail('Lengkapi pejabat Kasi Ekonomi & Pembangunan serta Lurah sebelum menyetujui cuti');
-    // QR pejabat hanya boleh dicetak jika admin memang berwenang memakai QR tetap mereka.
+    $sup=$route['ekbang'];$lurah=$route['lurah'];
+    // Both actual decision makers must have their registered QR images.
     foreach([$sup,$lurah] as $off){
      if(empty($off['qr_file'])||!is_file(pjlp_private_dir('qr').'/'.$off['qr_file']))
       pjlp_fail('QR resmi atasan/Lurah belum tersedia');
@@ -363,6 +401,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    if($next==='approved'){
     require_once __DIR__.'/pjlp_leave_pdf.php';
     $r=pjlp_request($db,$id);
+    $r['supervisor_user_id']=(string)$route['ekbang']['user_id'];$r['lurah_user_id']=(string)$route['lurah']['user_id'];
     $pdf=pjlp_pdf_build($db,$r);
     $pdfPath=pjlp_private_dir('letters').'/'.$id.'.pdf';
     if(is_file($pdfPath))pjlp_fail('Surat sudah pernah diterbitkan',409);
@@ -370,9 +409,10 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
     $sha=hash('sha256',$pdf);
     $shaSt=$db->prepare('UPDATE pjlp_leave_requests SET pdf_sha256=? WHERE id=?');$shaSt->execute([$sha,$id]);
    }
+   if($next==='pending_lurah')pjlp_route_notify($db,(string)$route['lurah']['user_id'],'Persetujuan cuti PJLP - Lurah','Pengajuan nomor '.$id.' telah disetujui Kasi Ekbang dan menunggu keputusan Lurah.');
+   $label=['pending_lurah'=>'Disetujui Kasi Ekbang, menunggu Lurah','approved'=>'Disetujui Lurah, PDF dapat dicetak','revision'=>'Perlu revisi','deferred'=>'Ditangguhkan','rejected'=>'Ditolak'][$next];
+   pjlp_route_notify($db,(string)$r['user_id'],'Status cuti PJLP','Pengajuan nomor '.$id.': '.$label.'.');
    $db->commit();
-   pjlp_notify($db,(string)$r['user_id'],'Status cuti PJLP','Pengajuan nomor '.$id.' berstatus '.$next);
-   pjlp_notify($db,'admin','Keputusan cuti PJLP','Pengajuan nomor '.$id.' berstatus '.$next);
    $result=['ok'=>true,'status'=>$next];
   }catch(Throwable $e){
    if($db->inTransaction())$db->rollBack();
@@ -384,7 +424,9 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
  if($action==='pjlp_preview'&&$method==='GET'){
   $id=(int)($_GET['id']??0);$r=pjlp_request($db,$id);
   if(!$r)pjlp_fail('Pengajuan tidak ditemukan',404);
-  if(!$admin&&$role!=='lurah')pjlp_fail('Pratinjau hanya untuk Admin dan Lurah',403);
+  if(!$admin&&$uid!==(string)($route['lurah']['user_id']??'')&&$uid!==(string)($route['ekbang']['user_id']??''))pjlp_fail('Pratinjau hanya untuk pejabat berwenang dan Admin',403);
+  $r['supervisor_user_id']=(string)($route['ekbang']['user_id']??'');$r['lurah_user_id']=(string)($route['lurah']['user_id']??'');
+  $r['status']=pjlp_route_status($db,$r,$route);
   require_once __DIR__.'/pjlp_leave_pdf.php';
   $pdf=pjlp_pdf_build($db,$r,true);
   header('Content-Type: application/pdf');header('Content-Disposition: inline; filename="Pratinjau-Cuti-PJLP-'.$id.'.pdf"');
@@ -393,7 +435,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
  if($action==='pjlp_pdf'&&$method==='GET'){
   $id=(int)($_GET['id']??0);$r=pjlp_request($db,$id);
   if(!$r)pjlp_fail('Surat tidak ditemukan',404);
-  if(!pjlp_allow_view($r,$actor))pjlp_fail('Tidak berwenang melihat surat ini',403);
+  if(!pjlp_allow_view($r,$actor)&&$uid!==(string)($route['ekbang']['user_id']??''))pjlp_fail('Tidak berwenang melihat surat ini',403);
   if($r['status']!=='approved'||empty($r['pdf_sha256']))pjlp_fail('PDF final hanya tersedia sesudah pengesahan',409);
   $path=__DIR__.'/private/pjlp/letters/'.$id.'.pdf';
   if(!is_file($path)||!hash_equals((string)$r['pdf_sha256'],hash_file('sha256',$path)))pjlp_fail('Arsip PDF tidak tersedia atau integritas berubah',503);
