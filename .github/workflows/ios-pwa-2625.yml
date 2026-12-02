@@ -60,13 +60,6 @@ jobs:
         run: |
           mkdir -p patch/app
           cp -a flutter/build/web/. patch/app/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CikokoSmart-iPhone-Flutter-2625-SIAP-EKSTRAK
-          path: patch/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
       - name: Browser startup smoke test with synthetic API only
         run: |
           set -euo pipefail
@@ -77,6 +70,13 @@ jobs:
           cp "$GITHUB_WORKSPACE/web-pwa/smoke.cjs" .
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE/patch" >/tmp/ck-pwa-http.log 2>&1 &
           node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-iPhone-Flutter-2625-SIAP-EKSTRAK
+          path: patch/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
