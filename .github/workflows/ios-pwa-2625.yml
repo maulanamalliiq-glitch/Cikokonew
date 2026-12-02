@@ -1,0 +1,85 @@
+name: iPhone PWA - shared Flutter 2625
+on:
+  push:
+    branches: [feat/ios-pwa-flutter-2625]
+    paths:
+      - 'web-pwa/**'
+      - '.github/workflows/ios-pwa-2625.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-pwa-2625
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.5'
+          channel: stable
+          cache: true
+      - name: Generate web target (disposable checkout)
+        working-directory: flutter
+        run: flutter create --platforms=web --project-name=cikoko --no-pub .
+      - name: Adapt browser-only file and platform interfaces
+        run: |
+          python3 -m pip install Pillow
+          python3 web-pwa/prepare.py
+      - name: Compile same Flutter screens for Safari and Chrome
+        working-directory: flutter
+        run: |
+          set -euo pipefail
+          flutter pub get
+          extra=()
+          help="$(flutter build web --help)"
+          if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
+          if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
+          flutter build web --release --base-href /app/ --build-name=2.6.25 --build-number=2625 "${extra[@]}"
+          cp web/.htaccess build/web/.htaccess
+          cp web/sw.js build/web/sw.js
+          cp web/sw.js build/web/service-worker.js
+          cp web/sw.js build/web/flutter_service_worker.js
+      - name: Check package and exact PWA scope
+        run: |
+          python3 - <<'PY'
+          import pathlib,json
+          p=pathlib.Path('flutter/build/web')
+          for name in ['index.html','main.dart.js','flutter_bootstrap.js','manifest.json','icons/Icon-180.png','icons/Icon-192.png','icons/Icon-512.png','sw.js','.htaccess','assets/assets/logo.png','assets/assets/kantor-cikoko.jpg']:
+              assert (p/name).is_file(), name
+          assert '<base href="/app/">' in (p/'index.html').read_text()
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['scope']==m['start_url']==m['id']=='/app/' and m['display']=='standalone'
+          assert 'caches.open' not in (p/'sw.js').read_text()
+          print('Static packaging verified; no PHP, database, or root website changes.')
+          PY
+      - name: Assemble direct public_html overlay
+        run: |
+          mkdir -p patch/app
+          cp -a flutter/build/web/. patch/app/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-iPhone-Flutter-2625-SIAP-EKSTRAK
+          path: patch/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Browser startup smoke test with synthetic API only
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ck-browser-test
+          cd /tmp/ck-browser-test
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium --with-deps
+          cp "$GITHUB_WORKSPACE/web-pwa/smoke.cjs" .
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE/patch" >/tmp/ck-pwa-http.log 2>&1 &
+          node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CikokoSmart-iPhone-2625-browser-preview
+          path: /tmp/ck-browser-test/preview.png
+          if-no-files-found: ignore
