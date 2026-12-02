@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-// Separate medical-document register. Never changes leave balances or attendance.
+// Medical-document register. Admin verification deducts the existing PJLP leave balance; attendance is unchanged.
+require_once __DIR__.'/pjlp_leave.php';
 function ck_sick_role(array $actor):string {
     $role=(string)($actor['user_role']??'');
     return in_array($role,['admin','admin_kelurahan'],true)?'reviewer':($role==='pjlp'?'owner':'');
@@ -11,7 +12,7 @@ function ck_sick_dates(string $from,string $to):bool {
         if(!$d||$d->format('Y-m-d')!==$raw)return false;
     }
     $a=new DateTimeImmutable($from);$b=new DateTimeImmutable($to);
-    return $a<=$b&&$a->diff($b)->days<=90;
+    return $a<=$b&&$a->format('Y')===$b->format('Y')&&$a->diff($b)->days<=90;
 }
 function ck_sick_schema(PDO $db):void {
     $db->exec("CREATE TABLE IF NOT EXISTS pjlp_sick_letters_2624 (
@@ -23,6 +24,12 @@ function ck_sick_schema(PDO $db):void {
       reviewed_by VARCHAR(80) NULL,reviewed_at DATETIME NULL,review_note VARCHAR(500) NOT NULL DEFAULT '',
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE KEY owner_request(user_id,client_key),KEY owner_history(user_id,id),KEY review_queue(status,id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS pjlp_sick_deductions_2625 (
+      sick_id BIGINT UNSIGNED PRIMARY KEY, employee_id BIGINT UNSIGNED NOT NULL,
+      leave_year SMALLINT UNSIGNED NOT NULL, days SMALLINT UNSIGNED NOT NULL,
+      reviewed_by VARCHAR(80) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY employee_year(employee_id,leave_year)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 // Decode and re-encode; remove EXIF/location and reject malformed/oversized images.
@@ -47,6 +54,54 @@ function ck_sick_can_view(array $actor,array $row):bool {
     $role=ck_sick_role($actor);
     return $role==='reviewer'||($role==='owner'&&(string)$actor['user_id']===(string)$row['user_id']);
 }
+
+// A ledger row is written atomically with the balance adjustment and the decision.
+// No synthetic approved cuti request, QR, or Lurah signature is created.
+function ck_sick_verify(PDO $db,int $id,string $uid,string $note,string $decision):int {
+    $lock=false;
+    try {
+        $lock=(int)$db->query("SELECT GET_LOCK('cikoko_pjlp_calendar_exclusive',15)")->fetchColumn()===1;
+        if(!$lock)throw new DomainException('Kalender cuti sedang diproses. Coba kembali.',503);
+        $db->beginTransaction();
+        $q=$db->prepare("SELECT id,user_id,start_date,end_date,status FROM pjlp_sick_letters_2624 WHERE id=? FOR UPDATE");
+        $q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row||$row['status']!=='pending')throw new DomainException('Surat sudah diproses atau tidak ditemukan.',409);
+        $days=0;
+        if($decision==='verified'){
+            $a=pjlp_date((string)$row['start_date']);$z=pjlp_date((string)$row['end_date']);
+            if(!$a||!$z||!ck_sick_dates($row['start_date'],$row['end_date']))throw new DomainException('Tanggal surat sakit tidak valid atau lintas tahun.',422);
+            $days=pjlp_days($db,$a,$z);$year=(int)$a->format('Y');
+            if($days<1)throw new DomainException('Rentang surat sakit tidak memiliki hari kerja.',422);
+            $q=$db->prepare('SELECT id FROM pjlp_employees WHERE user_id=? AND active=1 FOR UPDATE');
+            $q->execute([$row['user_id']]);$employee=(int)$q->fetchColumn();
+            if($employee<1)throw new DomainException('Data pegawai PJLP belum aktif atau belum terdaftar.',422);
+            $q=$db->prepare('SELECT allowance_days,adjustment_days FROM pjlp_leave_balances WHERE employee_id=? AND leave_year=? FOR UPDATE');
+            $q->execute([$employee,$year]);$balance=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$balance)throw new DomainException('Jatah cuti belum diatur untuk tahun surat sakit.',422);
+            $q=$db->prepare("SELECT COALESCE(SUM(requested_days),0) FROM pjlp_leave_requests WHERE employee_id=? AND leave_year=? AND status IN ('approved','pending_admin','pending_supervisor','pending_lurah')");
+            $q->execute([$employee,$year]);$reserved=(int)$q->fetchColumn();
+            if($days>$balance['allowance_days']+$balance['adjustment_days']-$reserved)throw new DomainException('Sisa cuti tidak mencukupi. Periksa jatah cuti sebelum verifikasi.',409);
+            $q=$db->prepare("SELECT id FROM pjlp_leave_requests WHERE employee_id=? AND start_date<=? AND end_date>=? AND status IN ('approved','pending_admin','pending_supervisor','pending_lurah') LIMIT 1");
+            $q->execute([$employee,$row['end_date'],$row['start_date']]);
+            if($q->fetchColumn())throw new DomainException('Tanggal bertabrakan dengan cuti pegawai yang sudah diajukan.',409);
+            $q=$db->prepare("SELECT s.id FROM pjlp_sick_letters_2624 s JOIN pjlp_sick_deductions_2625 d ON d.sick_id=s.id WHERE s.user_id=? AND s.start_date<=? AND s.end_date>=? LIMIT 1");
+            $q->execute([$row['user_id'],$row['end_date'],$row['start_date']]);
+            if($q->fetchColumn())throw new DomainException('Tanggal surat sakit sudah pernah dipotong dari jatah cuti.',409);
+            $q=$db->prepare('INSERT INTO pjlp_sick_deductions_2625(sick_id,employee_id,leave_year,days,reviewed_by) VALUES(?,?,?,?,?)');
+            $q->execute([$id,$employee,$year,$days,$uid]);
+            $q=$db->prepare('UPDATE pjlp_leave_balances SET adjustment_days=adjustment_days-?,updated_by=? WHERE employee_id=? AND leave_year=?');
+            $q->execute([$days,$uid,$employee,$year]);
+            pjlp_audit($db,null,$uid,'sick_leave_deducted',['sick_id'=>$id,'employee_id'=>$employee,'year'=>$year,'days'=>$days]);
+        }
+        $q=$db->prepare("UPDATE pjlp_sick_letters_2624 SET status=?,review_note=?,reviewed_by=?,reviewed_at=NOW() WHERE id=? AND status='pending'");
+        $q->execute([$decision,$note,$uid,$id]);
+        if($q->rowCount()!==1)throw new DomainException('Surat sudah diproses.',409);
+        $db->commit();
+        return $days;
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    finally{if($lock)$db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");}
+}
+
 function ck_sick_dispatch(string $action,string $method):void {
     $actor=mobile_auth();$access=ck_sick_role($actor);$uid=(string)$actor['user_id'];
     if($access==='')mobile_error('Akses surat sakit tidak diizinkan.',403);
@@ -57,14 +112,15 @@ function ck_sick_dispatch(string $action,string $method):void {
         mobile_error('Akses tidak diizinkan.',403);
     $db=mobile_db();ck_sick_schema($db);
     if($action==='pjlp_sick_list'){
-        $columns='id,employee_name,start_date,end_date,status,review_note,reviewed_at,created_at';
-        if($access==='reviewer')$q=$db->query("SELECT $columns FROM pjlp_sick_letters_2624 ORDER BY (status='pending') DESC,id DESC LIMIT 200");
-        else{$q=$db->prepare("SELECT $columns FROM pjlp_sick_letters_2624 WHERE user_id=? ORDER BY id DESC LIMIT 100");$q->execute([$uid]);}
+        $columns='s.id,s.employee_name,s.start_date,s.end_date,s.status,s.review_note,s.reviewed_at,s.created_at,d.days AS deducted_days';
+        $source='pjlp_sick_letters_2624 s LEFT JOIN pjlp_sick_deductions_2625 d ON d.sick_id=s.id';
+        if($access==='reviewer')$q=$db->query("SELECT $columns FROM $source ORDER BY (s.status='pending') DESC,s.id DESC LIMIT 200");
+        else{$q=$db->prepare("SELECT $columns FROM $source WHERE s.user_id=? ORDER BY s.id DESC LIMIT 100");$q->execute([$uid]);}
         mobile_json(['ok'=>true,'items'=>$q->fetchAll(PDO::FETCH_ASSOC)]);
     }
     if($action==='pjlp_sick_submit'){
         $from=(string)($_POST['start_date']??'');$to=(string)($_POST['end_date']??'');$key=(string)($_POST['client_key']??'');
-        if(!ck_sick_dates($from,$to)||!preg_match('/^[a-f0-9]{32}$/D',$key))mobile_error('Tanggal atau identitas pengiriman tidak valid (maksimal 91 hari).',422);
+        if(!ck_sick_dates($from,$to)||!preg_match('/^[a-f0-9]{32}$/D',$key))mobile_error('Tanggal atau identitas pengiriman tidak valid (maksimal 91 hari, dalam satu tahun kalender).',422);
         $file=$_FILES['photo']??null;
         if(!is_array($file)||($file['error']??null)!==UPLOAD_ERR_OK||!is_string($file['tmp_name']??null)||!is_uploaded_file($file['tmp_name']))mobile_error('Foto surat sakit wajib diunggah.',422);
         $size=filesize($file['tmp_name']);
@@ -95,8 +151,7 @@ function ck_sick_dispatch(string $action,string $method):void {
     }
     $body=mobile_body();$id=(int)($body['id']??0);$decision=(string)($body['decision']??'');$note=mobile_text($body['note']??'',500);
     if($id<1||!in_array($decision,['verified','rejected'],true)||($decision==='rejected'&&$note===''))mobile_error('Keputusan atau alasan penolakan tidak valid.',422);
-    $q=$db->prepare("UPDATE pjlp_sick_letters_2624 SET status=?,review_note=?,reviewed_by=?,reviewed_at=NOW() WHERE id=? AND status='pending'");
-    $q->execute([$decision,$note,$uid,$id]);
-    if($q->rowCount()!==1)mobile_error('Surat sudah diproses atau tidak ditemukan.',409);
-    mobile_json(['ok'=>true]);
+    try{$days=ck_sick_verify($db,$id,$uid,$note,$decision);}
+    catch(DomainException $e){mobile_error($e->getMessage(),in_array($e->getCode(),[409,422,503],true)?$e->getCode():422);}
+    mobile_json(['ok'=>true,'deducted_days'=>$days]);
 }
