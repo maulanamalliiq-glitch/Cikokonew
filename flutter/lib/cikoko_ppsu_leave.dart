@@ -20,6 +20,11 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
  String? error;
  Map<String,dynamic> profile={},adminData={};
  List<dynamic> requests=[],officials=[];
+ String reviewer='';
+ bool get ekbang=>reviewer=='supervisor';
+ bool get routeReady=>leaveRouteReady;
+ bool leaveRouteReady=false;
+ bool canDecide(Map<String,dynamic> r)=>routeReady&&((ekbang&&r['review_stage']=='supervisor')||(lurah&&reviewer=='lurah'&&r['review_stage']=='lurah'));
  bool get admin=>widget.role=='admin'||widget.role=='admin_kelurahan';
  bool get ppsu=>widget.role=='ppsu'||widget.role=='pjlp';
  bool get lurah=>widget.role=='lurah';
@@ -34,7 +39,9 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     adminData=await widget.api.call('pjlp_admin_accounts');
     officials=(await widget.api.call('pjlp_officials'))['items'] as List<dynamic>? ?? [];
    }
-   requests=(await widget.api.call('pjlp_list'))['items'] as List<dynamic>? ?? [];
+   final inbox=await widget.api.call('pjlp_list');
+   requests=inbox['items'] as List<dynamic>? ?? [];
+   reviewer=(inbox['reviewer']??'').toString();leaveRouteReady=inbox['route_ready']==true;
   }catch(e){error=cikokoFormalMessage(e);}
   if(mounted)setState(()=>loading=false);
  }
@@ -72,7 +79,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
       }
      }),
     if(calendarWarning!=null)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:materialText.Text(calendarWarning!,style:const TextStyle(color:Colors.deepOrange,fontSize:12))),
-    const materialText.Text('Satu tanggal hanya untuk satu pegawai. Pengajuan menunggu Lurah juga memblokir tanggal.',style:TextStyle(fontSize:11)),
+    const materialText.Text('Satu tanggal hanya untuk satu pegawai. Pengajuan menunggu Kasi Ekbang atau Lurah juga memblokir tanggal.',style:TextStyle(fontSize:11)),
     TextField(controller:addr,maxLength:155,maxLines:2,decoration:const InputDecoration(labelText:'V. Alamat selama cuti')),
     TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Nomor telepon')),
     const materialText.Text('Jumlah hari kerja dihitung server; hari libur diatur admin.',style:TextStyle(fontSize:11)),
@@ -220,15 +227,16 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
   field.dispose();
  }
  Future<void> decide(Map<String,dynamic> r)async{
-  if(!lurah)return;
+  if(!canDecide(r))return;
+  final stage=ekbang?'Kasi Ekbang':'Lurah';
   String decision='approve';
   final reason=TextEditingController();
   await showDialog<void>(context:context,builder:(dialog)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
-   title:materialText.Text('Keputusan Lurah - Cuti #'+r['id'].toString()),
+   title:materialText.Text('Keputusan '+stage+' - Cuti #'+r['id'].toString()),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    const materialText.Text('Periksa PDF draf sebelum memutuskan. Nomor surat dibuat otomatis setelah persetujuan Lurah.'),
+    materialText.Text(ekbang?'Periksa draf PDF. Jika disetujui, pengajuan diteruskan kepada Lurah.':'Periksa draf PDF. Persetujuan Lurah menerbitkan nomor dan PDF final.'),
     TextButton.icon(onPressed:()=>previewLetter(r),icon:const Icon(Icons.picture_as_pdf),label:const materialText.Text('Lihat PDF layar penuh')),
-    DropdownButtonFormField<String>(value:decision,decoration:const InputDecoration(labelText:'Keputusan Lurah'),
+    DropdownButtonFormField<String>(value:decision,decoration:InputDecoration(labelText:'Keputusan '+stage),
      items:const [
       DropdownMenuItem(value:'approve',child:materialText.Text('Setujui')),
       DropdownMenuItem(value:'revision',child:materialText.Text('Minta revisi')),
@@ -242,7 +250,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     FilledButton(onPressed:()async{
      if(decision!='approve'&&reason.text.trim().isEmpty){toast('Alasan keputusan wajib diisi');return;}
      await post(dialog,'pjlp_review',{'request_id':r['id'],'decision':decision,'reason':reason.text.trim()});
-    },child:materialText.Text(decision=='approve'?'Setujui dan Terbitkan Surat':'Simpan Keputusan'))],
+    },child:materialText.Text(decision=='approve'?(ekbang?'Setujui dan Teruskan ke Lurah':'Setujui dan Terbitkan Surat'):'Simpan Keputusan'))],
   )));
   reason.dispose();
  }
@@ -364,14 +372,14 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
   ]);
  }
  String statusText(String s)=>switch(s){
-  'pending_admin'=>'Menunggu Admin','pending_supervisor'=>'Menunggu Admin',
-  'pending_lurah'=>'Menunggu Lurah','approved'=>'Disetujui',
+  'pending_admin'=>'Menunggu Kasi Ekbang','pending_supervisor'=>'Menunggu Kasi Ekbang',
+  'pending_lurah'=>'Disetujui Kasi Ekbang · Menunggu Lurah','approved'=>'Disetujui Lurah · Siap cetak',
   'revision'=>'Perubahan','deferred'=>'Ditangguhkan','rejected'=>'Ditolak',_=>s
  };
  Widget requestItem(Map<String,dynamic> r){
   final status=r['status'].toString();
   final pending=status=='pending_admin'||status=='pending_supervisor'||status=='pending_lurah';
-  final permitted=lurah&&pending;
+  final permitted=canDecide(r);
   return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
    crossAxisAlignment:CrossAxisAlignment.start,children:[
     materialText.Text('#'+r['id'].toString()+' · '+(r['full_name']??profile['employee']?['full_name']??'PPSU').toString(),
@@ -380,8 +388,8 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     materialText.Text(r['reason'].toString(),maxLines:2,overflow:TextOverflow.ellipsis),
     materialText.Text(statusText(status),style:const TextStyle(color:Colors.blue,fontWeight:FontWeight.bold)),
     Wrap(spacing:8,children:[
-     if((admin||lurah)&&pending)TextButton.icon(onPressed:()=>previewLetter(r),icon:const Icon(Icons.picture_as_pdf),label:const materialText.Text('Lihat Draf PDF')),
-     if(permitted)TextButton.icon(onPressed:()=>decide(r),icon:const Icon(Icons.fact_check),label:const materialText.Text('Keputusan Lurah')),
+     if((admin||lurah||ekbang)&&pending)TextButton.icon(onPressed:()=>previewLetter(r),icon:const Icon(Icons.picture_as_pdf),label:const materialText.Text('Lihat Draf PDF')),
+     if(permitted)TextButton.icon(onPressed:()=>decide(r),icon:const Icon(Icons.fact_check),label:materialText.Text(ekbang?'Keputusan Kasi Ekbang':'Keputusan Lurah')),
      if(status=='approved')TextButton.icon(onPressed:()=>printLetter(r),icon:const Icon(Icons.print),label:const materialText.Text('Cetak PDF')),
     ])
    ])));
@@ -404,8 +412,10 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
    if(!loading&&error==null)...[
     if(ppsu)employeePanel(),
     if(admin)adminPanel(),
-    if(admin)const Card(child:ListTile(leading:Icon(Icons.inbox_outlined),title:materialText.Text('Surat masuk untuk Admin'),subtitle:materialText.Text('Admin hanya menerima dan memantau. Keputusan akhir serta nomor surat oleh Lurah.'))),
-    if(lurah)const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:materialText.Text('Persetujuan oleh Lurah'),subtitle:materialText.Text('Buka draf PDF layar penuh sebelum memberi keputusan.'))),
+    if(admin)const Card(child:ListTile(leading:Icon(Icons.inbox_outlined),title:materialText.Text('Surat masuk untuk Admin'),subtitle:materialText.Text('Admin mengatur jatah dan profil pejabat. Persetujuan: Kasi Ekbang lalu Lurah.'))),
+    if(!routeReady)const Card(child:ListTile(leading:Icon(Icons.warning_amber),title:materialText.Text('Alur persetujuan belum siap'),subtitle:materialText.Text('Admin perlu menghubungkan satu akun aktif Kasi Ekbang dan satu akun Lurah di QR Pejabat.'))),
+    if(ekbang)const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:materialText.Text('Persetujuan tahap 1 · Kasi Ekbang'),subtitle:materialText.Text('Setujui untuk meneruskan pengajuan kepada Lurah. PDF final belum diterbitkan.'))),
+    if(lurah)const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:materialText.Text('Persetujuan tahap 2 · Lurah'),subtitle:materialText.Text('Hanya pengajuan yang sudah disetujui Kasi Ekbang dapat diterbitkan.'))),
     materialText.Text('Riwayat / Pengajuan ('+requests.length.toString()+')',
      style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
     if(requests.isEmpty)const Card(child:ListTile(title:materialText.Text('Belum ada pengajuan'))),
