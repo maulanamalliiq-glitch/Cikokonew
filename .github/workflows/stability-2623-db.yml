@@ -1,11 +1,13 @@
 name: Cikoko 2623 MariaDB migration safety
 on:
   push:
-    branches: [fix/stability-security-2623, feat/pjlp-surat-sakit-2624]
+    branches: [fix/stability-security-2623, feat/pjlp-surat-sakit-2624, feat/pjlp-sick-leave-deduction-2625]
     paths:
       - 'scripts/db_repair_2623.php'
       - 'qa/db_repair_2623_test.php'
       - 'qa/pjlp_sick_2624_test.php'
+      - 'qa/pjlp_sick_deduction_2625_test.php'
+      - 'cpanel/mobile-api/pjlp_leave.php'
       - 'cpanel/mobile-api/pjlp_sick_2624.php'
       - '.github/workflows/stability-2623-db.yml'
   workflow_dispatch:
@@ -43,3 +45,4 @@ jobs:
       - run: php -l scripts/db_repair_2623.php && php -l qa/db_repair_2623_test.php
       - run: php qa/db_repair_2623_test.php
       - run: php qa/pjlp_sick_2624_test.php
+      - run: php qa/pjlp_sick_deduction_2625_test.php
