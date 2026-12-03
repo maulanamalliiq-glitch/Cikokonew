@@ -1,7 +1,7 @@
-name: iPhone PWA - shared Flutter 2626
+name: iPhone PWA - shared Flutter 2627
 on:
   push:
-    branches: [feat/pjlp-two-stage-2626]
+    branches: [feat/pjlp-cancel-refund-2627]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-pwa-2626
+  group: ios-pwa-2627
   cancel-in-progress: true
 jobs:
   build:
@@ -41,7 +41,7 @@ jobs:
           help="$(flutter build web --help)"
           if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
           if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
-          flutter build web --release --base-href /app/ --build-name=2.6.26 --build-number=2626 "${extra[@]}"
+          flutter build web --release --base-href /app/ --build-name=2.6.27 --build-number=2627 "${extra[@]}"
           cp web/.htaccess build/web/.htaccess
           cp web/sw.js build/web/sw.js
           cp web/sw.js build/web/service-worker.js
@@ -80,7 +80,7 @@ jobs:
           mkdir -p patch/app
           cp -a flutter/build/web/. patch/app/
           mkdir -p patch/mobile-api
-          cp cpanel/mobile-api/pjlp_leave.php cpanel/mobile-api/pjlp_leave_pdf.php patch/mobile-api/
+          cp cpanel/mobile-api/pjlp_leave.php patch/mobile-api/
       - name: Browser startup smoke test with synthetic API only
         run: |
           set -euo pipefail
@@ -93,7 +93,7 @@ jobs:
           node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-2626-CUTI-DUA-TAHAP-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-2627-CUTI-REFUND-SIAP-EKSTRAK
           path: patch/
           include-hidden-files: true
           if-no-files-found: error
@@ -101,6 +101,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CikokoSmart-iPhone-2626-browser-preview
+          name: CikokoSmart-iPhone-2627-browser-preview
           path: /tmp/ck-browser-test/preview.png
           if-no-files-found: ignore
