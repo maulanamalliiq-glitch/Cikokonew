@@ -65,5 +65,34 @@ blocked2626(fn()=>invoke2626('fixture-lurah-2626','lurah','pjlp_review',['reques
 invoke2626('fixture-ekbang-2626','asn','pjlp_review',['request_id'=>$old,'decision'=>'reject','reason'=>'Fixture rejection']);
 check2626(pjlp_request($db,$old)['status']==='rejected','Rejection stops flow');
 check2626($events('fixture-lurah-2626')===1,'Rejected at Ekbang never notifies Lurah');
+// Refund an approved leave without mutating the annual allowance, sick adjustment,
+// number or immutable issued PDF. Dates become available again.
+$before=$read();$hash=$before['pdf_sha256'];
+$db->exec("UPDATE pjlp_leave_balances SET adjustment_days=-2 WHERE employee_id=$employee AND leave_year=2031");
+$remaining=fn()=>(int)$db->query("SELECT b.allowance_days+b.adjustment_days-COALESCE((SELECT SUM(r.requested_days) FROM pjlp_leave_requests r WHERE r.employee_id=b.employee_id AND r.leave_year=b.leave_year AND r.status IN ('approved','pending_admin','pending_supervisor','pending_lurah')),0) FROM pjlp_leave_balances b WHERE b.employee_id=$employee AND b.leave_year=2031")->fetchColumn();
+check2626($remaining()===9,'Original approved day reserved');
+$cancel=['request_id'=>$id,'reason'=>'Fixture employee worked instead','expected_days'=>1,'confirm'=>'TIDAK_CUTI'];
+blocked2626(fn()=>invoke2626('fixture-employee-2626','pjlp','pjlp_cancel',$cancel));
+blocked2626(fn()=>invoke2626('fixture-lurah-2626','lurah','pjlp_cancel',$cancel));
+blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',array_merge($cancel,['expected_days'=>2])),409);
+blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',array_merge($cancel,['confirm'=>''])),422);
+$refund=invoke2626('admin','admin','pjlp_cancel',$cancel);
+check2626($refund['returned_days']===1&&$refund['leave_year']===2031,'Correct original day/year returned');
+check2626($remaining()===10,'Exactly one day restored');
+$after=$read();
+check2626($after['official_number']===$before['official_number']&&$after['pdf_sha256']===$hash&&hash_file('sha256',$file)===$hash,'Issued PDF archive and number preserved');
+check2626((int)$db->query("SELECT COUNT(*) FROM pjlp_leave_approvals WHERE request_id=$id")->fetchColumn()===2,'Approval history preserved');
+check2626($events('fixture-employee-2626')===3,'Employee notified of refund');
+blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',$cancel),409);
+check2626($remaining()===10,'No double refund');
+$history=invoke2626('fixture-employee-2626','pjlp','pjlp_list',[],'GET');
+$cancelled=array_values(array_filter($history['items'],fn($r)=>(int)$r['id']===$id))[0];
+check2626($cancelled['status']==='cancelled'&&$cancelled['returned_days']===1&&$cancelled['can_cancel']===false,'Cancellation visible to employee');
+$_GET=['id'=>$id];blocked2626(fn()=>invoke2626('fixture-employee-2626','pjlp','pjlp_pdf',[],'GET'),409);
+$_GET=['from'=>'2031-01-06','to'=>'2031-01-06'];
+$calendar=invoke2626('fixture-employee-2626','pjlp','pjlp_calendar',[],'GET');
+check2626($calendar['blocked_dates']===[],'Unused leave date released');
+unset($_GET);
+echo "Unused leave cancellation, exact refund, duplicate protection and archive tests passed.\n";
 unlink($file);unlink($dir.'/'.$qr);
 echo "Two-stage PJLP approval, recipient, authorization and PDF tests passed.\n";
