@@ -2,7 +2,7 @@ name: Cikoko - Pemeriksaan dan Build APK AAB
 
 on:
   push:
-    branches: [main, fix/stability-security-2623, feat/pjlp-surat-sakit-2624, feat/pjlp-sick-leave-deduction-2625, feat/pjlp-two-stage-2626]
+    branches: [main, fix/stability-security-2623, feat/pjlp-surat-sakit-2624, feat/pjlp-sick-leave-deduction-2625, feat/pjlp-two-stage-2626, feat/pjlp-cancel-refund-2627]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -94,7 +94,7 @@ jobs:
     name: Build APK ARM64 dan AAB signed
     needs: verify
     if: >-
-      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_release) || (github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikokonew release 2610'))) || (github.ref == 'refs/heads/fix/stability-security-2623' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2623 staging candidate') || (github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2624 sick letter candidate') || (github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2625 sick deduction candidate') || (github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && ((github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2626 two-stage leave candidate') || (github.event_name == 'workflow_dispatch' && inputs.build_release)))
+      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_release) || (github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikokonew release 2610'))) || (github.ref == 'refs/heads/fix/stability-security-2623' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2623 staging candidate') || (github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2624 sick letter candidate') || (github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2625 sick deduction candidate') || (github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && ((github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2626 two-stage leave candidate') || (github.event_name == 'workflow_dispatch' && inputs.build_release))) || (github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2627 refund candidate')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -103,8 +103,8 @@ jobs:
       CIKOKO_KEY_PASSWORD: ${{ secrets.CIKOKO_KEY_PASSWORD }}
       CIKOKO_KEY_ALIAS: androidkey
       EXPECTED_CERT: 394633E6A2F4C91C150D81B228908562D230D763031A0A0C205618B9D669D4E5
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2.6.26' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2.6.25' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2.6.24' || github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2626' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2625' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2624' || github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2.6.27' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2.6.26' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2.6.25' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2.6.24' || github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2627' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2626' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2625' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2624' || github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
     steps:
       - uses: actions/checkout@v4
       - name: Periksa ketersediaan signing secrets
