@@ -76,15 +76,24 @@ blocked2626(fn()=>invoke2626('fixture-employee-2626','pjlp','pjlp_cancel',$cance
 blocked2626(fn()=>invoke2626('fixture-lurah-2626','lurah','pjlp_cancel',$cancel));
 blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',array_merge($cancel,['expected_days'=>2])),409);
 blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',array_merge($cancel,['confirm'=>''])),422);
+// Earlier fixture rejection also sends a status notification to this employee.
+$noticeCountBefore=$events('fixture-employee-2626');
+check2626($noticeCountBefore===3,'Two approvals and one earlier rejection notified');
+$refundNotices=fn()=>(int)$db->query("SELECT COUNT(*) FROM mobile_events WHERE recipient='fixture-employee-2626' AND category='leave' AND audience='personal' AND title='Cuti PJLP dibatalkan'")->fetchColumn();
+check2626($refundNotices()===0,'Rejected/unauthorized cancellation must not create refund notices');
 $refund=invoke2626('admin','admin','pjlp_cancel',$cancel);
 check2626($refund['returned_days']===1&&$refund['leave_year']===2031,'Correct original day/year returned');
 check2626($remaining()===10,'Exactly one day restored');
 $after=$read();
 check2626($after['official_number']===$before['official_number']&&$after['pdf_sha256']===$hash&&hash_file('sha256',$file)===$hash,'Issued PDF archive and number preserved');
 check2626((int)$db->query("SELECT COUNT(*) FROM pjlp_leave_approvals WHERE request_id=$id")->fetchColumn()===2,'Approval history preserved');
-check2626($events('fixture-employee-2626')===3,'Employee notified of refund');
+check2626($events('fixture-employee-2626')===$noticeCountBefore+1,'Employee receives exactly one additional refund notification');
+check2626($refundNotices()===1,'Exactly one personal cancellation event');
+$notice=$db->query("SELECT message FROM mobile_events WHERE recipient='fixture-employee-2626' AND category='leave' AND audience='personal' AND title='Cuti PJLP dibatalkan'")->fetchColumn();
+check2626(is_string($notice)&&str_contains($notice,'Pengajuan nomor '.$id.' ')&&str_contains($notice,'Saldo 1 hari tahun 2031 telah dikembalikan.'),'Refund notice identifies correct request, days and year');
 blocked2626(fn()=>invoke2626('admin','admin','pjlp_cancel',$cancel),409);
 check2626($remaining()===10,'No double refund');
+check2626($refundNotices()===1&&$events('fixture-employee-2626')===$noticeCountBefore+1,'Duplicate cancellation must not send another notification');
 $history=invoke2626('fixture-employee-2626','pjlp','pjlp_list',[],'GET');
 $cancelled=array_values(array_filter($history['items'],fn($r)=>(int)$r['id']===$id))[0];
 check2626($cancelled['status']==='cancelled'&&$cancelled['returned_days']===1&&$cancelled['can_cancel']===false,'Cancellation visible to employee');
