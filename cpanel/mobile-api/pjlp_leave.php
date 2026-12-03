@@ -68,6 +68,51 @@ function pjlp_route_notify(PDO $db,string $recipient,string $title,string $messa
  $s=$db->prepare("INSERT INTO mobile_events(category,title,message,audience,recipient) VALUES('leave',?,?,'personal',?)");
  $s->execute([$title,$message,$recipient]);
 }
+// Compatibility: store cancellation in the existing terminal rejected state,
+// accompanied by an immutable, transactionally written cancellation audit.
+// The API exposes cancelled, never rejected, for these specific requests.
+// Existing balance, calendar and attendance queries then release the original
+// reserved/used days without changing the annual allowance or sick adjustment.
+function pjlp_cancellation(PDO $db,int $id):?array {
+ $q=$db->prepare("SELECT actor_user_id,details_json FROM pjlp_leave_audit WHERE request_id=? AND event_name='cancelled_unused' ORDER BY id DESC LIMIT 1");
+ $q->execute([$id]);$a=$q->fetch(PDO::FETCH_ASSOC);
+ if(!$a)return null;
+ $v=json_decode((string)$a['details_json'],true);
+ return is_array($v)?$v:null;
+}
+function pjlp_cancel_unused(PDO $db,array $actor,int $id,string $reason,int $expectedDays):array {
+ if(!pjlp_admin($actor))pjlp_fail('Hanya Admin berwenang yang dapat membatalkan cuti.',403);
+ if($id<1||trim($reason)===''||$expectedDays<1)pjlp_fail('Pengajuan, jumlah hari dan alasan pembatalan wajib dikonfirmasi.');
+ $lock=false;
+ try {
+  $q=$db->query("SELECT GET_LOCK('cikoko_pjlp_calendar_exclusive',15)");
+  if((int)$q->fetchColumn()!==1)pjlp_fail('Kalender cuti sedang diproses. Coba lagi.',503);
+  $lock=true;
+  $db->beginTransaction();
+  $r=pjlp_request($db,$id,true);
+  if(!$r)pjlp_fail('Pengajuan tidak ditemukan.',404);
+  if(pjlp_cancellation($db,$id))pjlp_fail('Cuti sudah dibatalkan dan saldo sudah dikembalikan.',409);
+  if($r['status']!=='approved')pjlp_fail('Hanya cuti yang sudah disetujui dapat dikembalikan.',409);
+  $days=(int)$r['requested_days'];
+  if($days<1||$days!==$expectedDays)pjlp_fail('Jumlah hari berubah. Muat ulang pengajuan terlebih dahulu.',409);
+  $balance=$db->prepare('SELECT allowance_days,adjustment_days FROM pjlp_leave_balances WHERE employee_id=? AND leave_year=? FOR UPDATE');
+  $balance->execute([(int)$r['employee_id'],(int)$r['leave_year']]);
+  if(!$balance->fetch(PDO::FETCH_ASSOC))pjlp_fail('Saldo tahun cuti ini belum tersedia. Hubungi Admin.',409);
+  // Never alter requested_days, allowance_days, adjustment_days, official_number,
+  // approval history, or the original PDF hash/file. Release only this request.
+  $q=$db->prepare("UPDATE pjlp_leave_requests SET status='rejected' WHERE id=? AND status='approved'");
+  $q->execute([$id]);if($q->rowCount()!==1)pjlp_fail('Status berubah. Muat ulang pengajuan.',409);
+  pjlp_audit($db,$id,(string)$actor['user_id'],'cancelled_unused',[
+   'reason'=>$reason,'returned_days'=>$days,'leave_year'=>(int)$r['leave_year'],
+   'previous_status'=>'approved','official_number'=>$r['official_number'],
+   'cancelled_at'=>date('c')
+  ]);
+  pjlp_route_notify($db,(string)$r['user_id'],'Cuti PJLP dibatalkan','Pengajuan nomor '.$id.' dibatalkan oleh Admin. Saldo '.$days.' hari tahun '.$r['leave_year'].' telah dikembalikan.');
+  $db->commit();
+  return ['ok'=>true,'status'=>'cancelled','returned_days'=>$days,'leave_year'=>(int)$r['leave_year']];
+ }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+ finally{if($lock)$db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");}
+}
 function pjlp_days(PDO $db,DateTimeImmutable $start,DateTimeImmutable $end):int {
  $s=$db->prepare('SELECT holiday_date FROM pjlp_holidays WHERE holiday_date BETWEEN ? AND ?');
  $s->execute([$start->format('Y-m-d'),$end->format('Y-m-d')]);
@@ -179,6 +224,14 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
   $items=$s->fetchAll(PDO::FETCH_ASSOC);
   foreach($items as &$item){
    $item['status']=pjlp_route_status($db,$item,$route);
+   $cancel=$item['status']==='rejected'?pjlp_cancellation($db,(int)$item['id']):null;
+   if($cancel){
+    $item['status']='cancelled';
+    $item['returned_days']=(int)$cancel['returned_days'];
+    $item['cancellation_reason']=(string)$cancel['reason'];
+    $item['cancelled_at']=(string)$cancel['cancelled_at'];
+   }
+   $item['can_cancel']=$admin&&$item['status']==='approved';
    $item['review_stage']=pjlp_review_stage($item['status'],$uid,$role,$route);
   }unset($item);
   $reviewer=$uid===(string)($route['ekbang']['user_id']??'')?'supervisor':($uid===(string)($route['lurah']['user_id']??'')?'lurah':'');
@@ -194,7 +247,10 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
    if(in_array($row['role'],['asn','admin_kelurahan'],true))$supervisors[]=$row;
    if($row['role']==='lurah')$lurah[]=$row;
   }
-  $employees=$db->query('SELECT e.*,b.allowance_days,b.adjustment_days FROM pjlp_employees e LEFT JOIN pjlp_leave_balances b ON b.employee_id=e.id AND b.leave_year=YEAR(CURDATE()) ORDER BY e.full_name')->fetchAll(PDO::FETCH_ASSOC);
+  $employees=$db->query("SELECT e.*,b.allowance_days,b.adjustment_days,
+    COALESCE((SELECT SUM(r.requested_days) FROM pjlp_leave_requests r WHERE r.employee_id=e.id AND r.leave_year=b.leave_year AND r.status='approved'),0) used_days,
+    COALESCE((SELECT SUM(r.requested_days) FROM pjlp_leave_requests r WHERE r.employee_id=e.id AND r.leave_year=b.leave_year AND r.status IN ('pending_admin','pending_supervisor','pending_lurah')),0) held_days
+    FROM pjlp_employees e LEFT JOIN pjlp_leave_balances b ON b.employee_id=e.id AND b.leave_year=YEAR(CURDATE()) ORDER BY e.full_name")->fetchAll(PDO::FETCH_ASSOC);
   mobile_json(['ok'=>true,'accounts'=>$accounts,'supervisors'=>$supervisors,'lurah'=>$lurah,'employees'=>$employees]);
  }
  if($action==='pjlp_officials'&&$method==='GET'){
@@ -300,7 +356,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
   $used->execute([$person]);
   if((int)$used->fetchColumn()>0)pjlp_fail('Profil pejabat masih digunakan sebagai atasan PJLP. Ubah penugasan terlebih dahulu.',409);
   // Historical PDF QR references must remain verifiable: approved letters cannot lose their official.
-  $approved=$db->query("SELECT COUNT(*) FROM pjlp_leave_requests WHERE status='approved'")->fetchColumn();
+  $approved=$db->query("SELECT COUNT(*) FROM pjlp_leave_requests WHERE status='approved' OR pdf_sha256 IS NOT NULL OR official_number IS NOT NULL")->fetchColumn();
   if((int)$approved>0)
    pjlp_fail('Penghapusan profil pejabat diblokir karena ada surat cuti disetujui yang perlu mempertahankan identitas QR. Gunakan Edit.',409);
   $db->prepare('DELETE FROM pjlp_officials WHERE user_id=?')->execute([$person]);
@@ -355,6 +411,13 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
   finally{if($calendarLock)$db->query("SELECT RELEASE_LOCK('cikoko_pjlp_calendar_exclusive')");}
  }
  if($action==='pjlp_number_set'&&$method==='POST')pjlp_fail('Nomor surat dibuat otomatis hanya setelah disetujui Lurah',403);
+ if($action==='pjlp_cancel'&&$method==='POST'){
+  if(!$admin)pjlp_fail('Hanya Admin berwenang yang dapat membatalkan cuti.',403);
+  $b=mobile_body();
+  if(($b['confirm']??'')!=='TIDAK_CUTI')pjlp_fail('Konfirmasi pegawai tidak menggunakan cuti diperlukan.');
+  $result=pjlp_cancel_unused($db,$actor,(int)($b['request_id']??0),mobile_text($b['reason']??'',1000),(int)($b['expected_days']??0));
+  mobile_json($result);
+ }
  if($action==='pjlp_review'&&$method==='POST'){
   $b=mobile_body();$id=(int)($b['request_id']??0);$decision=(string)($b['decision']??'');
   $reason=mobile_text($b['reason']??'',1000);
@@ -436,6 +499,7 @@ function pjlp_mobile_dispatch(string $action,string $method,?array $trustedWebsi
   $id=(int)($_GET['id']??0);$r=pjlp_request($db,$id);
   if(!$r)pjlp_fail('Surat tidak ditemukan',404);
   if(!pjlp_allow_view($r,$actor)&&$uid!==(string)($route['ekbang']['user_id']??''))pjlp_fail('Tidak berwenang melihat surat ini',403);
+  if($r['status']==='rejected'&&pjlp_cancellation($db,$id))pjlp_fail('Surat cuti sudah dibatalkan dan tidak berlaku.',409);
   if($r['status']!=='approved'||empty($r['pdf_sha256']))pjlp_fail('PDF final hanya tersedia sesudah pengesahan',409);
   $path=__DIR__.'/private/pjlp/letters/'.$id.'.pdf';
   if(!is_file($path)||!hash_equals((string)$r['pdf_sha256'],hash_file('sha256',$path)))pjlp_fail('Arsip PDF tidak tersedia atau integritas berubah',503);
