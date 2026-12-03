@@ -320,6 +320,43 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     FilledButton.icon(onPressed:b==null?null:apply,icon:const Icon(Icons.add),label:const materialText.Text('Ajukan Cuti')),
    ])));
  }
+ Future<void> cancelUnused(Map<String,dynamic> r)async{
+  if(!admin||r['can_cancel']!=true)return;
+  final reason=TextEditingController();
+  final days=int.tryParse(r['requested_days'].toString())??0;
+  if(days<1){reason.dispose();return;}
+  final confirmed=await showDialog<String>(context:context,builder:(dialog){
+   bool checked=false;
+   return StatefulBuilder(builder:(context,setLocal)=>AlertDialog(
+    title:const materialText.Text('Batalkan Cuti & Kembalikan Saldo'),
+    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+     materialText.Text(r['full_name'].toString()+' · Cuti #'+r['id'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+     materialText.Text(r['start_date'].toString()+' - '+r['end_date'].toString()),
+     materialText.Text('Saldo yang dikembalikan: $days hari (tahun '+r['leave_year'].toString()+')',style:const TextStyle(fontWeight:FontWeight.bold,color:Colors.green)),
+     const materialText.Text('Surat yang telah diterbitkan menjadi tidak berlaku. Riwayat dan arsip asli tetap tersimpan.'),
+     TextField(controller:reason,maxLines:3,maxLength:1000,onChanged:(_)=>setLocal((){}),decoration:const InputDecoration(labelText:'Alasan pembatalan (wajib)')),
+     CheckboxListTile(contentPadding:EdgeInsets.zero,value:checked,onChanged:(v)=>setLocal(()=>checked=v==true),title:const materialText.Text('Saya memastikan seluruh cuti ini tidak digunakan oleh pegawai.')),
+    ])),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(dialog),child:const materialText.Text('Kembali')),
+     FilledButton(onPressed:checked&&reason.text.trim().isNotEmpty?()=>Navigator.pop(dialog,reason.text.trim()):null,child:const materialText.Text('Batalkan & Kembalikan')),
+    ],
+   ));
+  });
+  reason.dispose();
+  if(confirmed==null||!mounted)return;
+  setState(()=>loading=true);
+  try{
+   final result=await widget.api.call('pjlp_cancel',body:{'request_id':r['id'],'reason':confirmed,'expected_days':days,'confirm':'TIDAK_CUTI'});
+   toast('Cuti dibatalkan. Saldo '+result['returned_days'].toString()+' hari dikembalikan.');
+  }catch(e){toast(e);}
+  if(mounted)await reload();
+ }
+ String adminBalance(Map<String,dynamic> r){
+  int n(dynamic x)=>int.tryParse(x?.toString()??'')??0;
+  if(r['allowance_days']==null)return 'Jatah belum diatur';
+  return 'Jatah: '+r['allowance_days'].toString()+' · Terpakai: '+n(r['used_days']).toString()+' · Proses: '+n(r['held_days']).toString()+' · Sisa: '+(n(r['allowance_days'])+n(r['adjustment_days'])-n(r['used_days'])-n(r['held_days'])).toString()+' hari';
+ }
  Widget adminPanel(){
   final employees=adminData['employees'] as List<dynamic>? ?? [];
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -333,7 +370,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
    for(final raw in employees)
     Card(child:ListTile(
      title:materialText.Text(raw['full_name'].toString()),
-     subtitle:materialText.Text('ID PHL: '+raw['id_phl'].toString()+' · Jatah: '+(raw['allowance_days']??'-').toString()),
+     subtitle:materialText.Text('ID PHL: '+raw['id_phl'].toString()+'\n'+adminBalance(Map<String,dynamic>.from(raw as Map))),
      trailing:PopupMenuButton<String>(
       itemBuilder:(_)=>const [
        PopupMenuItem(value:'edit',child:materialText.Text('Edit Pegawai')),
@@ -374,7 +411,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
  String statusText(String s)=>switch(s){
   'pending_admin'=>'Menunggu Kasi Ekbang','pending_supervisor'=>'Menunggu Kasi Ekbang',
   'pending_lurah'=>'Disetujui Kasi Ekbang · Menunggu Lurah','approved'=>'Disetujui Lurah · Siap cetak',
-  'revision'=>'Perubahan','deferred'=>'Ditangguhkan','rejected'=>'Ditolak',_=>s
+  'revision'=>'Perubahan','deferred'=>'Ditangguhkan','rejected'=>'Ditolak','cancelled'=>'Dibatalkan Admin · Saldo dikembalikan',_=>s
  };
  Widget requestItem(Map<String,dynamic> r){
   final status=r['status'].toString();
@@ -387,7 +424,12 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     materialText.Text(r['start_date'].toString()+' - '+r['end_date'].toString()+' · '+r['requested_days'].toString()+' hari'),
     materialText.Text(r['reason'].toString(),maxLines:2,overflow:TextOverflow.ellipsis),
     materialText.Text(statusText(status),style:const TextStyle(color:Colors.blue,fontWeight:FontWeight.bold)),
+    if(status=='cancelled')...[
+     materialText.Text('Saldo dikembalikan: '+r['returned_days'].toString()+' hari',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.bold)),
+     materialText.Text('Alasan pembatalan: '+(r['cancellation_reason']??'').toString()),
+    ],
     Wrap(spacing:8,children:[
+     if(admin&&r['can_cancel']==true&&status=='approved')TextButton.icon(onPressed:()=>cancelUnused(r),icon:const Icon(Icons.settings_backup_restore),label:const materialText.Text('Batalkan & Kembalikan Saldo')),
      if((admin||lurah||ekbang)&&pending)TextButton.icon(onPressed:()=>previewLetter(r),icon:const Icon(Icons.picture_as_pdf),label:const materialText.Text('Lihat Draf PDF')),
      if(permitted)TextButton.icon(onPressed:()=>decide(r),icon:const Icon(Icons.fact_check),label:materialText.Text(ekbang?'Keputusan Kasi Ekbang':'Keputusan Lurah')),
      if(status=='approved')TextButton.icon(onPressed:()=>printLetter(r),icon:const Icon(Icons.print),label:const materialText.Text('Cetak PDF')),
