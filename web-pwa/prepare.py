@@ -69,7 +69,7 @@ pubspec = project / 'pubspec.yaml'
 s = pubspec.read_text()
 if '  http_parser:' not in s:
     s = s.replace('  http: ^1.5.0\n', '  http: ^1.5.0\n  http_parser: ^4.1.0\n')
-s = re.sub(r'^version:.*$', 'version: 2.6.26+2626', s, flags=re.M)
+s = re.sub(r'^version:.*$', 'version: 2.6.27+2627', s, flags=re.M)
 pubspec.write_text(s)
 
 # The exact role and review/PDF flows must remain present.
