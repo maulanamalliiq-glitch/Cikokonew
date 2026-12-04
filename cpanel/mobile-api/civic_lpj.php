@@ -102,8 +102,8 @@ function cikoko_civic_notify(PDO $db,array $row,string $status):void {
         cikoko_optional_area($u['rw']??'')===$row['rw']&&
         (!in_array($role,['rt','bendahara_rt'],true)||cikoko_optional_area($u['rt']??'')===$row['rt']))$targets[$id]=true;
     }
-    $q=$db->prepare("INSERT INTO mobile_events(category,title,message,audience,recipient) VALUES('laporan','Status LPJ diperbarui',?,'personal',?)");
-    foreach(array_keys($targets) as $id)$q->execute(['LPJ #'.$row['id'].' periode '.$row['period'].' — '.str_replace('_',' ',$status).'.',$id]);
+    $q=$db->prepare("INSERT INTO mobile_events(category,title,message,audience,recipient) VALUES(?,'Status LPJ diperbarui',?,'personal',?)");
+    foreach(array_keys($targets) as $id)$q->execute([$row['kind'],'LPJ #'.$row['id'].' periode '.$row['period'].' — '.str_replace('_',' ',$status).'.',$id]);
 }
 function cikoko_civic_item(PDO $db,array $row,array $scope=[],string $uid=''):array {
     $row['version']=cikoko_civic_version($db,$row);
