@@ -171,7 +171,7 @@ function cikoko_rt_notify_officers(string $role,string $rt,string $rw,string $ti
             $candidateRt=cikoko_optional_area($user['rt']??'');
         }catch(Throwable $e){continue;}
         if($candidateRw===$rw && ($role==='rw'||$candidateRt===$rt))
-            mobile_emit('surat',$title,$message,'personal',(string)$user['id']);
+            mobile_emit('rt_rw_surat',$title,$message,'personal',(string)$user['id']);
     }
 }
 function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,string $uid):void {
@@ -325,7 +325,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             $q->execute([$uid,$saved['nama'],$rt,$rw,$subject,$saved['maksud_keperluan'],$json,'menunggu_rt']);
         }
         $id=(int)$db->lastInsertId();
-        mobile_emit('surat','Pengajuan surat diterima','Surat pengantar Anda menunggu verifikasi Ketua RT.','personal',$uid);
+        mobile_emit('rt_rw_surat','Pengajuan surat diterima','Surat pengantar Anda menunggu verifikasi Ketua RT.','personal',$uid);
         cikoko_rt_notify_officers('rt',$rt,$rw,'Pengajuan surat RT/RW','Surat pengantar baru menunggu pemeriksaan RT.');
         mobile_json(['ok'=>true,'id'=>$id,'status'=>'menunggu_rt']);
     }
@@ -376,6 +376,13 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         if(!in_array($decision,['approve','reject'],true))mobile_error('Keputusan tidak valid.',422);
         $note=mobile_text($data['note']??'',1000);
         if($decision==='reject'&&$note==='')mobile_error('Alasan penolakan wajib diisi.',422);
+        if($role==='rw'&&$decision==='approve'){
+            foreach(['rt_signature_name','rt_stamp_name'] as $k){
+              $file=(string)($letter[$k]??'');
+              if($file===''||basename($file)!==$file||!is_file(__DIR__.'/private/approved/'.$file))
+                mobile_error('Arsip persetujuan RT belum lengkap. Ketua RT perlu mengesahkan kembali surat lama.',409);
+            }
+        }
         $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
         $q->execute([$uid]);$signer=$q->fetch(PDO::FETCH_ASSOC);
         if($decision==='approve' && (!$signer||
@@ -402,7 +409,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         $msg=$newStatus==='ditolak'?'Pengajuan surat ditolak. '.$note:
            ($newStatus==='menunggu_rw'?'Ketua RT telah menyetujui surat. Menunggu Ketua RW.':
              'Ketua RT dan RW sudah menyetujui surat.');
-        mobile_emit('surat','Status surat pengantar diperbarui',$msg,'personal',(string)$letter['user_id']);
+        mobile_emit('rt_rw_surat','Status surat pengantar diperbarui',$msg,'personal',(string)$letter['user_id']);
         if($newStatus==='menunggu_rw')cikoko_rt_notify_officers('rw',$letter['rt'],$letter['rw'],
             'Surat menunggu Ketua RW','Surat pengantar telah lolos tahap Ketua RT.');
         mobile_json(['ok'=>true,'status'=>$newStatus]);
