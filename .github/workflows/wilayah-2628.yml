@@ -1,0 +1,77 @@
+name: Hardcheck wilayah 2628 - MariaDB and cPanel
+on:
+  push:
+    branches: [feat/wilayah-hardcheck-2628]
+    paths:
+      - 'cpanel/mobile-api/civic_lpj.php'
+      - 'cpanel/mobile-api/rt_rw_service.php'
+      - 'cpanel/mobile-api/index.php'
+      - 'cpanel/site-v3/pages/portal-hub.php'
+      - 'cpanel/site-v3/modules/portal-gateway.php'
+      - 'cpanel/assets/js/cikoko-portal.js'
+      - 'qa/wilayah_2628_db_test.php'
+      - '.github/workflows/wilayah-2628.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wilayah-db-2628
+  cancel-in-progress: true
+jobs:
+  hardcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-root
+          MARIADB_DATABASE: cikoko_wilayah_test
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: synthetic-fixture
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      CIKOKO_DB_TEST: '1'
+      CIKOKO_DB_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=cikoko_wilayah_test;charset=utf8mb4'
+      CIKOKO_DB_USER: fixture
+      CIKOKO_DB_PASSWORD: synthetic-fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, gd, mbstring
+          coverage: none
+      - name: Syntax and route checks
+        run: |
+          set -euo pipefail
+          for f in cpanel/mobile-api/civic_lpj.php cpanel/mobile-api/rt_rw_service.php cpanel/mobile-api/index.php cpanel/site-v3/pages/portal-hub.php cpanel/site-v3/modules/portal-gateway.php qa/wilayah_2628_db_test.php; do php -l "$f"; done
+          node --check cpanel/assets/js/cikoko-portal.js
+          php qa/hardcheck_routes_2571_test.php
+          php qa/role_permissions_smoke.php
+      - name: Hardcheck fresh schema
+        run: php qa/wilayah_2628_db_test.php fresh
+      - name: Hardcheck legacy schema and preserve historical rows
+        run: php qa/wilayah_2628_db_test.php legacy
+      - name: Package approved cPanel overlay
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          paths=['mobile-api/civic_lpj.php','mobile-api/rt_rw_service.php','mobile-api/index.php','site-v3/pages/portal-hub.php','site-v3/modules/portal-gateway.php','assets/js/cikoko-portal.js']
+          for rel in paths:
+              dest=Path('patch')/rel
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(Path('cpanel')/rel,dest)
+          assert not any('private' in str(p) or p.suffix=='.sql' for p in Path('patch').rglob('*'))
+          Path('patch/PETUNJUK-2628.txt').write_text('CIKOKO SMART 2628 - PATCH WILAYAH\\nBackup database dan keenam file dahulu. Bandingkan index.php dengan versi server; gabungkan jika ada perubahan lokal. Ekstrak overlay ke public_html tanpa menghapus folder lain. API menambah kolom kompatibilitas dan tabel revisi saat pertama dibuka; tidak menghapus data lama. Untuk struktur signer lama, Ketua RT/RW harus unggah TTD dan stempel kembali. Jangan mengubah arsip surat lama atau mengimpor SQL penuh. Uji akun berbeda wilayah, LPJ edit/persetujuan, serta surat RT/RW. Pasang iOS/Android 2628 secara terkoordinasi karena review LPJ kini memakai version token. Jangan aktifkan update wajib sebelum tersedia di Play Store.\\n',encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2628-WILAYAH-CPANEL-SIAP-EKSTRAK
+          path: patch/
+          if-no-files-found: error
+          retention-days: 30
