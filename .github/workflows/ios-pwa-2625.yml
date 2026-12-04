@@ -1,7 +1,7 @@
-name: iPhone PWA - shared Flutter 2627
+name: iPhone PWA 2627 - icon compatibility
 on:
   push:
-    branches: [feat/pjlp-cancel-refund-2627]
+    branches: [fix/ios-icons-2627]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-pwa-2627
+  group: ios-icons-2627
   cancel-in-progress: true
 jobs:
   build:
@@ -29,7 +29,7 @@ jobs:
         run: flutter create --platforms=web --project-name=cikoko --no-pub .
       - name: Adapt browser-only file and platform interfaces
         run: |
-          python3 -m pip install Pillow
+          python3 -m pip install Pillow fonttools
           python3 web-pwa/prepare.py
           python3 web-pwa/prepare_push.py
       - name: Compile same Flutter screens for Safari and Chrome
@@ -41,11 +41,37 @@ jobs:
           help="$(flutter build web --help)"
           if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
           if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
-          flutter build web --release --base-href /app/ --build-name=2.6.27 --build-number=2627 "${extra[@]}"
+          flutter build web --release --no-tree-shake-icons --base-href /app/ --build-name=2.6.27 --build-number=2627 "${extra[@]}"
           cp web/.htaccess build/web/.htaccess
           cp web/sw.js build/web/sw.js
           cp web/sw.js build/web/service-worker.js
           cp web/sw.js build/web/flutter_service_worker.js
+      - name: Version icon asset and serve correct font MIME types
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,shutil
+          from fontTools.ttLib import TTFont
+          p=pathlib.Path('flutter/build/web')
+          assets=p/'assets'
+          original=assets/'fonts/MaterialIcons-Regular.otf'
+          versioned=assets/'fonts/MaterialIcons-2627-iconfix.otf'
+          shutil.copyfile(original,versioned)
+          with TTFont(versioned) as font:
+              cmap=font.getBestCmap()
+              assert len(cmap)>1000, f'Unexpectedly subsetted font: {len(cmap)}'
+              print('Complete Material Icons codepoints:',len(cmap))
+          mf=assets/'FontManifest.json'
+          m=json.loads(mf.read_text())
+          entries=[x for x in m if x['family']=='MaterialIcons']
+          assert len(entries)==1 and entries[0]['fonts'][0]['asset']=='fonts/MaterialIcons-Regular.otf'
+          entries[0]['fonts'][0]['asset']='fonts/MaterialIcons-2627-iconfix.otf'
+          mf.write_text(json.dumps(m,separators=(',',':')))
+          ht=p/'.htaccess'
+          ht.write_text(ht.read_text().replace('Header always set Cache-Control "no-cache, must-revalidate"','Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"').replace('AddType application/wasm .wasm','AddType application/wasm .wasm\nAddType font/otf .otf\nAddType font/ttf .ttf\nAddType font/woff .woff\nAddType font/woff2 .woff2\nAddType application/json .json'))
+          # Keep installed home-screen start URL and scope unchanged.
+          h=p/'index.html'
+          h.write_text(h.read_text().replace('src="flutter_bootstrap.js"','src="flutter_bootstrap.js?v=2627-iconfix"').replace('src="push-client.js"','src="push-client.js?v=2627-iconfix"'))
+          PY
       - name: Check package and exact PWA scope
         run: |
           python3 - <<'PY'
@@ -79,21 +105,21 @@ jobs:
         run: |
           mkdir -p patch/app
           cp -a flutter/build/web/. patch/app/
-          mkdir -p patch/mobile-api
-          cp cpanel/mobile-api/pjlp_leave.php patch/mobile-api/
+          # UI-only patch: leave backend, PDF, database and Web Push server untouched.
       - name: Browser startup smoke test with synthetic API only
         run: |
           set -euo pipefail
           mkdir -p /tmp/ck-browser-test
           cd /tmp/ck-browser-test
           npm install --no-audit --no-fund playwright
-          npx playwright install chromium --with-deps
+          npx playwright install chromium webkit --with-deps
           cp "$GITHUB_WORKSPACE/web-pwa/smoke.cjs" .
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE/patch" >/tmp/ck-pwa-http.log 2>&1 &
           node smoke.cjs
+          CK_BROWSER=webkit node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-2627-CUTI-REFUND-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-2627-FIX-ICON-SIAP-EKSTRAK
           path: patch/
           include-hidden-files: true
           if-no-files-found: error
@@ -101,6 +127,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CikokoSmart-iPhone-2627-browser-preview
-          path: /tmp/ck-browser-test/preview.png
+          name: CikokoSmart-iPhone-2627-icon-browser-preview
+          path: /tmp/ck-browser-test/preview*.png
           if-no-files-found: ignore
