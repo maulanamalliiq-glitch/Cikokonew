@@ -376,11 +376,18 @@ function portalSpecialReviewWithEvidence(row,module,body){
    s.append(node('p','Persetujuan LPJ sesuai jabatan Ketua/Bendahara/LMK. Tanda tangan menggunakan PIN resmi akun pejabat.','ckp-lightbox-note'));
    for(const k of ['owner_name','kind','period','rt','rw','document_no','revision'])if(detail[k]!==undefined)s.append(portalField(k,detail[k]));
    if(Array.isArray(detail.approvals)&&detail.approvals.length)s.append(node('p',String(detail.approvals.length)+' riwayat keputusan tercatat.','ckp-lightbox-note'));
-   const link=docLink('civic_pdf',id,'Pratinjau PDF resmi');s.append(link);
+   const p=detail.payload||{};
+   for(const k of ['opening','income','total_expenses','closing'])s.append(portalField(({opening:'Saldo awal',income:'Penerimaan',total_expenses:'Total pengeluaran',closing:'Saldo akhir'})[k],p[k]??0));
+   for(const e of (Array.isArray(p.entries)?p.entries:[]))s.append(portalField(e.activity||'Kegiatan','Rp '+Number(e.amount||0).toLocaleString('id-ID')+' · '+(e.notes||'')));
+   for(const a of (detail.approvals||[]))s.append(portalField(a.duty+' · '+a.action,a.created_at+' · '+(a.notes||'')));
+   s.append(docLink('civic_pdf',id,'Pratinjau PDF LPJ'));
+   if(detail.can_edit===true)s.append(b('Edit LPJ',()=>{closePortalLightbox();civicEditor(detail);},'ckp-btn'));
   }
   if(module==='rt-rw'){
    for(const k of ['subject','applicant_name','applicant_address','rt','rw','created_at'])if(detail[k]!==undefined)s.append(portalField(k,detail[k]));
-   if(detail.form&&typeof detail.form==='object')s.append(portalField('form',detail.form));
+   if(detail.form&&typeof detail.form==='object')for(const [key,val] of Object.entries(detail.form))s.append(portalField(key,val));
+   if(detail.pdf_ready===true)s.append(docLink('rt_rw_pdf',id,'Lihat / unduh PDF surat'));
+   else if(status==='terverifikasi')s.append(node('p','Surat lama tercatat terverifikasi. Arsip TTD/stempel belum lengkap.','ckp-lightbox-note'));
    if(Array.isArray(data.history))s.append(node('p',String(data.history.length)+' riwayat keputusan pejabat.','ckp-lightbox-note'));
   }
   if(module==='waris'){
@@ -407,7 +414,7 @@ function portalSpecialReviewWithEvidence(row,module,body){
    const kind=String(detail.kind||row.kind||'');
    const requiredDuty={menunggu_rt:'rt',menunggu_rw:'rw',menunggu_ketua:kind==='lpj_rt'?'rt':'rw',
     menunggu_bendahara:kind==='lpj_rt'?'bendahara_rt':'bendahara_rw',menunggu_lmk:'lmk'}[status];
-   if(requiredDuty===role){action='civic_review';choices=[['approve','Setujui tahap ini'],['return','Kembalikan untuk revisi']];explanation='Wajib PIN 6 digit untuk persetujuan; wilayah dan penandatangan diverifikasi server.';}
+   if(detail.can_review===true){action='civic_review';choices=[['approve','Setujui tahap ini'],['return','Kembalikan untuk revisi']];explanation='Wajib PIN 6 digit untuk persetujuan; wilayah dan penandatangan diverifikasi server.';}
   } else if(module==='rt-rw'){
    if((role==='rt'&&status==='menunggu_rt')||(role==='rw'&&status==='menunggu_rw')){
     action='rt_rw_decide';choices=[['approve','Setujui surat'],['reject','Tolak surat']];
@@ -491,7 +498,7 @@ function portalSpecialReviewWithEvidence(row,module,body){
     error.hidden=false;error.textContent='Pilih minimal satu dokumen yang harus diperbaiki.';return;
    }
    const payload=effectiveAction==='waris_request_correction'?{id,codes,notes:note}:
-    action==='civic_review'?{id,decision:choice,pin:pin?.value||'',notes:note}:
+    action==='civic_review'?{id,decision:choice,pin:pin?.value||'',notes:note,version:detail.version}:
     action==='rt_rw_decide'?{id,decision:choice,note,current_password:password?.value||''}:
     action==='pjlp_review'?{request_id:id,decision:choice,reason:note,...(number?.value.trim()?{official_number:number.value.trim()}:{})}:
     action==='pppk_staff_leave_review'?{id,decision:choice,note}:{id,kind:'waris',status:choice};
@@ -622,7 +629,10 @@ function showData(data){
  if(selected?.dataset.module==='chat-staff')staffChatActions(rows);
  if(selected?.dataset.module==='chat-user')selfChatActions();
  if(selected?.dataset.module==='rt-rw')rtRwForm(rows);
- if(selected?.dataset.module==='lpj')civicForm(rows);
+ if(selected?.dataset.module==='lpj'){
+  civicForm(rows);
+  if(data.next_before_id)workspace.append(b('Muat laporan lebih lama',async()=>{try{const more=await request('civic_list','GET',null,{before_id:data.next_before_id});showData({...more,items:[...(rows||[]),...(more.items||[])]});}catch(e){show(e.message,true);}}));
+ }
  if(selected?.dataset.module==='pjlp-monitor')pjlpMonitorForm(data);
  if(selected?.dataset.module==='pjlp-leave-admin'||selected?.dataset.module==='pjlp-leave')pjlpPdfLinks(rows);
  if(selected?.dataset.module==='pjlp-attendance')pjlpAttendanceForm();
@@ -999,6 +1009,13 @@ function rtRwForm(rows){
    btn.disabled=true;try{await request('rt_rw_submit','POST',{form:data});show('Permohonan surat dikirim ke RT.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
  }
  if(role==='rt'||role==='rw'){
+  const panel=section('TTD dan stempel petugas RT/RW');const sf=node('form',null,'ckp-form');
+  field(sf,'Password akun','password','password',{required:''});
+  for(const [key,label] of [['signature','Foto tanda tangan'],['stamp','Foto stempel']]){
+   const l=node('label',label),input=node('input');input.type='file';input.name=key;input.accept='image/jpeg,image/png';input.required=true;l.append(input);sf.append(l);
+  }
+  const save=node('button','Simpan TTD & stempel','ckp-btn');save.type='submit';sf.append(save);panel.append(sf);
+  sf.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{await request('rt_rw_signer_upload','POST',new FormData(sf));sf.reset();show('TTD dan stempel tersimpan.');}catch(err){show(err.message,true);}finally{save.disabled=false;}});
   const review=(rows||[]).filter(x=>x.status===(role==='rt'?'menunggu_rt':'menunggu_rw'));
   if(!review.length)return;const s=section('Keputusan surat pada wilayah dan tahap Anda');const f=node('form',null,'ckp-form');
   choose(f,'Pilih surat','id',review.map(x=>[String(x.id),`#${x.id} · ${x.applicant_name||x.name||'Pemohon'}`]));
@@ -1009,37 +1026,48 @@ function rtRwForm(rows){
    btn.disabled=true;try{await request('rt_rw_decide','POST',{...v,id:Number(v.id)});show('Keputusan surat tercatat.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
  }
 }
+function civicEditor(doc=null){
+ const kinds={rt:'lpj_rt',rw:'lpj_rw',bendahara_rt:'lpj_rt',bendahara_rw:'lpj_rw',lmk:'lpj_lmk_a'};
+ if(!kinds[role]||doc&&doc.can_edit!==true)return;
+ const panel=section(doc?'Edit LPJ #'+doc.id:'Buat Laporan Pertanggungjawaban (LPJ)');
+ panel.append(node('p',doc?'Edit akan mengulang persetujuan sejak Ketua. Riwayat sebelumnya tersimpan.':'Saldo akhir dihitung server. Wilayah mengikuti akun.','ckp-hint'));
+ const f=node('form',null,'ckp-form');const p=doc?.payload||{};
+ if(role==='lmk'&&!doc)choose(f,'Jenis LPJ LMK','kind',[['lpj_lmk_a','LMK A'],['lpj_lmk_b','LMK B']]);
+ field(f,'Periode','month','period',{required:'',value:doc?.period||safeDate()});
+ field(f,'Saldo awal (rupiah)','number','opening',{required:'',min:'0',max:'999999999999',step:'1',value:String(p.opening??0)});
+ field(f,'Penerimaan (rupiah)','number','income',{required:'',min:'0',max:'999999999999',step:'1',value:String(p.income??0)});
+ const container=node('div',null,'ckp-entries');f.append(container);
+ const add=(entry={})=>{const w=node('div',null,'ckp-indicator');
+  field(w,'Kegiatan/pengeluaran','text','activity',{required:'',maxlength:'180',value:entry.activity||''});
+  field(w,'Nominal (rupiah)','number','amount',{required:'',min:'0',max:'999999999999',step:'1',value:String(entry.amount??0)});
+  field(w,'Keterangan','text','notes',{maxlength:'500',value:entry.notes||''});w.append(b('Hapus rincian',()=>w.remove()));container.append(w);};
+ for(const e of (p.entries||[]))add(e);
+ f.append(b('+ Tambah rincian',()=>{if(container.children.length<60)add();}));
+ const btn=node('button',doc?'Simpan revisi & kirim ulang':'Kirim LPJ','ckp-btn ckp-btn-primary');btn.type='submit';f.append(btn);
+ f.addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const entries=[...container.children].map(w=>({
+  activity:w.querySelector('[name=activity]').value,amount:Number(w.querySelector('[name=amount]').value),notes:w.querySelector('[name=notes]').value}));
+  const fields={opening:Number(v.opening),income:Number(v.income),entries};
+  if(!confirm(doc?'Simpan revisi dan ulangi persetujuan?':'Kirim LPJ untuk pemeriksaan?'))return;
+  btn.disabled=true;try{await request(doc?'civic_edit':'civic_submit','POST',{kind:doc?.kind||v.kind||kinds[role],period:v.period,fields,...(doc?{id:doc.id,version:doc.version}:{})});show('LPJ berhasil disimpan.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}
+ });panel.append(f);if(doc)panel.scrollIntoView({behavior:'smooth'});
+}
 function civicForm(rows){
- const kinds={bendahara_rt:'lpj_rt',bendahara_rw:'lpj_rw',lmk:'lpj_lmk_a'};
- if(kinds[role]){
-  const s=section('Buat Laporan Pertanggungjawaban (LPJ)');
-  s.append(node('p','Saldo akhir otomatis dihitung server; wilayah RT/RW mengikuti akun, tidak dapat diubah dari formulir.','ckp-hint'));
-  const f=node('form',null,'ckp-form');
-  if(role==='lmk')choose(f,'Jenis LPJ LMK','kind',[['lpj_lmk_a','LMK A'],['lpj_lmk_b','LMK B']]);
-  field(f,'Periode','month','period',{required:'',value:safeDate()});
-  field(f,'Saldo awal (rupiah)','number','opening',{required:'',min:'0',step:'1'});
-  field(f,'Penerimaan (rupiah)','number','income',{required:'',min:'0',step:'1'});
-  const container=node('div',null,'ckp-entries');f.append(container);
-  const add=()=>{const wrap=node('div',null,'ckp-indicator');field(wrap,'Kegiatan/pengeluaran','text','activity',{required:'',maxlength:'180'});
-   field(wrap,'Nominal (rupiah)','number','amount',{required:'',min:'0',step:'1'});field(wrap,'Keterangan','text','notes',{maxlength:'500'});container.append(wrap);};add();
-  f.append(b('+ Tambah rincian',()=>{if(container.children.length<60)add();}));const btn=node('button','Kirim LPJ','ckp-btn ckp-btn-primary');btn.type='submit';f.append(btn);
-  f.addEventListener('submit',async e=>{e.preventDefault();const values=Object.fromEntries(new FormData(f));const entries=[...container.children].map(wrap=>({
-   activity:wrap.querySelector('[name=activity]').value,amount:Number(wrap.querySelector('[name=amount]').value),notes:wrap.querySelector('[name=notes]').value}));
-   const fields={opening:Number(values.opening),income:Number(values.income),entries};
-   if(!confirm('Kirim LPJ dengan saldo, penerimaan dan rincian ini?'))return;
-   btn.disabled=true;try{await request('civic_submit','POST',{kind:values.kind||kinds[role],period:values.period,fields});show('LPJ berhasil dikirim.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
+ civicEditor();
+ if(['rt','rw','bendahara_rt','bendahara_rw','lmk','admin_kelurahan','asn'].includes(role)){
+  const s=section('PIN persetujuan LPJ');const f=node('form',null,'ckp-form');
+  field(f,'Password akun','password','current_password',{required:''});
+  field(f,'PIN baru (6 angka)','password','pin',{required:'',minlength:'6',maxlength:'6',pattern:'[0-9]{6}'});
+  const btn=node('button','Atur / Ganti PIN','ckp-btn ckp-btn-primary');btn.type='submit';f.append(btn);
+  f.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;try{await request('civic_pin_set','POST',Object.fromEntries(new FormData(f)));f.reset();show('PIN berhasil disimpan.');}catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
  }
- if(['rt','rw','bendahara_rt','bendahara_rw','lmk'].includes(role)&&rows?.length){
-  const s=section('Pemeriksaan LPJ sesuai jabatan');const f=node('form',null,'ckp-form');
-  choose(f,'LPJ','id',rows.map(x=>[String(x.id),`#${x.id} · ${x.kind} · ${x.status}`]));
-  choose(f,'Keputusan','decision',[['approve','Setujui tahap saya'],['return','Kembalikan untuk revisi']]);
-  field(f,'PIN 6 digit (persetujuan)','password','pin',{minlength:'6',maxlength:'6',pattern:'[0-9]{6}'});
-  field(f,'Catatan / alasan pengembalian','text','notes',{maxlength:'900',multiline:true,rows:'2'});
-  const btn=node('button','Kirim keputusan LPJ','ckp-btn ckp-btn-primary');btn.type='submit';f.append(btn);
-  f.addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));if(!confirm('Yakin memproses LPJ #'+v.id+'?'))return;
-   btn.disabled=true;try{await request('civic_review','POST',{...v,id:Number(v.id)});show('Keputusan LPJ tersimpan.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
+ if(rows?.length){
+  const s=section('Pemeriksaan dan revisi LPJ');
+  for(const r of rows){const line=node('div',null,'ckp-tools');line.append(node('span','#'+r.id+' · '+r.kind+' · '+r.period+' · '+r.status));
+   line.append(b(r.can_review?'Periksa & verifikasi':'Lihat detail',()=>openPortalLightbox({...r,_reviewModule:'lpj'})));
+   if(r.can_edit)line.append(b('Edit LPJ',async()=>{try{const x=await request('civic_detail','GET',null,{id:r.id});civicEditor(x.item);}catch(e){show(e.message,true);}}));
+   line.append(docLink('civic_pdf',r.id,'PDF'));s.append(line);
+  }
  }
- if(rows?.length){const s=section('Pratinjau PDF LPJ');const items=node('div',null,'ckp-tools');rows.slice(0,10).forEach(r=>items.append(docLink('civic_pdf',r.id,`PDF LPJ #${r.id}`)));s.append(items);}
 }
 function pjlpMonitorForm(data){if(!Array.isArray(data.staff)||!data.staff.length)return;
  const s=section('Buka rekap pegawai PJLP');const f=node('form',null,'ckp-form');
@@ -1078,8 +1106,8 @@ async function unifiedReviewCenter(){
  if(['admin','admin_kelurahan','asn','lurah'].includes(role)){
   add('pjlp','pjlp_list');add('pppkLeave','pppk_staff_leave_admin');
  }
- if(['admin','rt','rw','lmk','bendahara_rt','bendahara_rw','lurah'].includes(role))add('civic','civic_list');
- if(office||['rt','rw'].includes(role))add('letters','rt_rw_list');
+ if(['admin','admin_kelurahan','asn','rt','rw','lmk','bendahara_rt','bendahara_rw'].includes(role))add('civic','civic_list');
+ if(office||['asn','rt','rw'].includes(role))add('letters','rt_rw_list');
  if(permissions['waris:view']===true)add('waris','officer_waris');
  // API enforces role, area, approval stage and credentials for every operation.
  const results=await Promise.all(dataSources.map(async spec=>{
@@ -1145,9 +1173,7 @@ async function unifiedReviewCenter(){
      (state==='pending_supervisor'&&['asn','admin_kelurahan'].includes(role))||
      (state==='pending_lurah'&&role==='lurah');
    case 'civic':{
-    const kind=String(r.kind||'');
-    return ({menunggu_rt:'rt',menunggu_rw:'rw',menunggu_ketua:kind==='lpj_rt'?'rt':'rw',
-     menunggu_bendahara:kind==='lpj_rt'?'bendahara_rt':'bendahara_rw',menunggu_lmk:'lmk'}[state])===role;
+    return r.can_review===true;
    }
    case 'letters':return (role==='rt'&&state==='menunggu_rt')||(role==='rw'&&state==='menunggu_rw');
    case 'waris':return Boolean(permissions['reports:verify']&&permissions['waris:verify'])&&!['selesai','ditolak'].includes(state);
