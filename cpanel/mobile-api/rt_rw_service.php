@@ -153,7 +153,7 @@ function cikoko_rt_can_view(array $letter,array $user,string $uid,?array $accoun
 function cikoko_rt_row(array $item):array {
     $item['id']=(int)$item['id'];
     $item['form']=json_decode((string)$item['form_json'],true)?:[];
-    $item['requires_reaffirm']=false;
+    $item['requires_reaffirm']=$item['status']==='menunggu_rw'&&!empty($item['rt_officer_id'])&&empty($item['rt_approved_by']);
     $item['pdf_ready']=$item['status']==='terverifikasi';
     foreach(['rt_signature_name','rt_stamp_name','rw_signature_name','rw_stamp_name'] as $k){
       $file=(string)($item[$k]??'');
@@ -331,9 +331,10 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
     }
     if($action==='rt_rw_list'){
         if($method!=='GET')mobile_error('Metode tidak diperbolehkan.',405);
+        $cursor=max(0,(int)($_GET['before_id']??0))?:PHP_INT_MAX;
         if($role==='warga'){
-            $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE user_id=? ORDER BY id DESC LIMIT 80');
-            $q->execute([$uid]);
+            $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE user_id=? AND id<? ORDER BY id DESC LIMIT 100');
+            $q->execute([$uid,$cursor]);
         }elseif($role==='rt'||$role==='rw'){
             if(!$account)mobile_error('Akun petugas tidak ditemukan.',403);
             $rw=cikoko_optional_area($account['rw']??'');
@@ -341,21 +342,21 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             if($rw==='')mobile_json(['ok'=>true,'items'=>[]]);
             if($role==='rt'){
                 if($rt==='')mobile_json(['ok'=>true,'items'=>[]]);
-                $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rt=? AND rw=? ORDER BY id DESC LIMIT 100');
-                $q->execute([$rt,$rw]);
+                $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rt=? AND rw=? AND id<? ORDER BY id DESC LIMIT 100');
+                $q->execute([$rt,$rw,$cursor]);
             }else{
-                $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rw=? ORDER BY id DESC LIMIT 100');
-                $q->execute([$rw]);
+                $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rw=? AND id<? ORDER BY id DESC LIMIT 100');
+                $q->execute([$rw,$cursor]);
             }
         }elseif(in_array($role,['admin','admin_kelurahan','asn'],true)){
-            $q=$db->query('SELECT * FROM mobile_rt_rw_letters ORDER BY id DESC LIMIT 100');
+            $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE id<? ORDER BY id DESC LIMIT 100');$q->execute([$cursor]);
         }else{
             mobile_error('Tidak berhak melihat surat RT/RW.',403);
         }
         $items=[];
         foreach($q->fetchAll(PDO::FETCH_ASSOC) as $item)
             if(cikoko_rt_can_view($item,$auth,$uid,$account))$items[]=cikoko_rt_row($item);
-        mobile_json(['ok'=>true,'items'=>$items]);
+        mobile_json(['ok'=>true,'items'=>$items,'next_before_id'=>count($items)===100?(int)end($items)['id']:null]);
     }
     if($action==='rt_rw_decide'||$action==='rt_rw_reaffirm'){
         if($method!=='POST'||!in_array($role,['rt','rw'],true)||!$account)
@@ -369,7 +370,19 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             mobile_error('Surat tidak tersedia untuk wilayah akun.',404);
         $expected=$role==='rt'?'menunggu_rt':'menunggu_rw';
         if($action==='rt_rw_reaffirm'){
-            mobile_error('Surat lama tidak memerlukan penegasan ulang pada alur baru.',409);
+            if($role!=='rt'||$letter['status']!=='menunggu_rw'||($letter['rt_officer_id']??'')!==$uid||!empty($letter['rt_approved_by']))
+                mobile_error('Hanya Ketua RT asal dapat menegaskan ulang surat lama yang masih menunggu RW.',409);
+            $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');$q->execute([$uid]);$signer=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$signer)mobile_error('Unggah TTD dan stempel resmi terlebih dahulu.',422);
+            $sig=null;$stamp=null;
+            try{
+              $sig=cikoko_rt_snapshot((string)$signer['signature_name']);$stamp=cikoko_rt_snapshot((string)$signer['stamp_name']);
+              $q=$db->prepare("UPDATE mobile_rt_rw_letters SET rt_approved_by=?,rt_approved_at=NOW(),rt_note='Pengesahan ulang RT atas surat lama',rt_signature_name=?,rt_stamp_name=? WHERE id=? AND status='menunggu_rw' AND rt_approved_by IS NULL");
+              $q->execute([$uid,$sig,$stamp,$id]);
+              if($q->rowCount()!==1)mobile_error('Surat telah berubah.',409);
+            }catch(Throwable $e){foreach([$sig,$stamp] as $file)if($file)@unlink(__DIR__.'/private/approved/'.$file);throw $e;}
+            cikoko_rt_notify_officers('rw',$letter['rt'],$letter['rw'],'Surat menunggu Ketua RW','Ketua RT telah mengesahkan ulang surat lama.');
+            mobile_json(['ok'=>true,'status'=>'menunggu_rw']);
         }
         if($letter['status']!==$expected)mobile_error('Tahap surat telah berubah. Muat ulang daftar.',409);
         $decision=(string)($data['decision']??'');
@@ -396,6 +409,8 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         $noteCol=$role==='rt'?'rt_note':'rw_note';
         $sigCol=$role==='rt'?'rt_signature_name':'rw_signature_name';
         $stampCol=$role==='rt'?'rt_stamp_name':'rw_stamp_name';
+        $sigCopy=null;$stampCopy=null;
+        try{
         $sigCopy=$decision==='approve'?cikoko_rt_snapshot((string)$signer['signature_name']):null;
         $stampCopy=$decision==='approve'?cikoko_rt_snapshot((string)$signer['stamp_name']):null;
         // Optimistic concurrency: two devices cannot advance the same stage.
@@ -406,6 +421,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             foreach([$sigCopy,$stampCopy] as $file)if($file)@unlink(__DIR__.'/private/approved/'.$file);
             mobile_error('Tahap surat telah diproses oleh perangkat lain.',409);
         }
+        }catch(Throwable $e){foreach([$sigCopy,$stampCopy] as $file)if($file)@unlink(__DIR__.'/private/approved/'.$file);throw $e;}
         $msg=$newStatus==='ditolak'?'Pengajuan surat ditolak. '.$note:
            ($newStatus==='menunggu_rw'?'Ketua RT telah menyetujui surat. Menunggu Ketua RW.':
              'Ketua RT dan RW sudah menyetujui surat.');
