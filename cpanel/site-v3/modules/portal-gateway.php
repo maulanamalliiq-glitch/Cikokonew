@@ -38,7 +38,7 @@ function ck_portal_actions(): array {
       'pppk_staff_leave_setting','rt_rw_submit','rt_rw_decide','rt_rw_reaffirm',
       'rt_rw_officer_assign','rt_rw_signer_upload',
       'v211_ppsu_submit',
-      'civic_submit','civic_review','civic_pin_set',
+      'civic_submit','civic_edit','civic_review','civic_pin_set',
       'boarding_save','boarding_verify','waris','waris_stage','waris_format',
       'waris_request_correction','waris_resubmit','waris_add_witnesses',
       'account_request','account_request_resolve','admin_waris_date'
