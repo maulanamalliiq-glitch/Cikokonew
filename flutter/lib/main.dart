@@ -964,6 +964,8 @@ class _HomeState extends State<HomePage> {
       return;
     }
 
+    if(category=='lpj_rt'||category=='lpj_rw'){switchTo(category=='lpj_rt'?'Laporan LPJ RT':'Laporan LPJ RW');return;}
+    if(category=='lpj_lmk_a'||category=='lpj_lmk_b'){switchTo(category=='lpj_lmk_a'?'Laporan LPJ LMK A':'Laporan LPJ LMK B');return;}
     if(category=='rt_rw_surat'||category=='rt_rw_status'){switchTo(isStaff?'Surat Wilayah':'Surat Pengantar RT/RW');return;}
     if(category=='surat'||category=='progres_surat'||category=='laporan_masuk'){
       switchTo(isStaff?'Verifikasi Laporan':'Riwayat');return;
