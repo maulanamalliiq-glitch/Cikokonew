@@ -291,7 +291,9 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
                    TextButton.icon(icon:const Icon(Icons.draw_outlined),
                      label:const Text('Lengkapi TTD Surat Lama'),
                      onPressed:()=>reaffirmLegacy(letter)),
-                 if (letter['status']=='terverifikasi' && cikokoPositiveId(letter)!=null)
+                 if (letter['status']=='terverifikasi' && letter['pdf_ready']==false)
+                   const Text('Surat lama tercatat terverifikasi; arsip TTD/stempel belum lengkap.',style:TextStyle(color:Colors.orange)),
+                 if (letter['status']=='terverifikasi' && letter['pdf_ready']!=false && cikokoPositiveId(letter)!=null)
                    Wrap(spacing:8,children:[
                      TextButton.icon(icon:const Icon(Icons.picture_as_pdf_outlined),
                        label:const Text('Lihat PDF'),
