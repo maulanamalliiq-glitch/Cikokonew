@@ -65,6 +65,7 @@ class _LpjPageState extends State<LpjPage> {
  List<Map<String,dynamic>> records=[];
  String? error;
  bool loading=true,creating=false,sending=false;
+ int? editingId;String? editingVersion;int? nextBefore;
  final period=TextEditingController(),opening=TextEditingController(text:'0'),income=TextEditingController(text:'0');
  final expenses=<_Expense>[];
  @override void initState(){super.initState();final now=DateTime.now();period.text=now.year.toString()+'-'+now.month.toString().padLeft(2,'0');reload();}
@@ -78,15 +79,50 @@ class _LpjPageState extends State<LpjPage> {
    final raw=List<dynamic>.from(listing['items']??[]);
    if(mounted)setState((){
     scope=rawScope is Map?Map<String,dynamic>.from(rawScope):null;
+    nextBefore=int.tryParse((listing['next_before_id']??'').toString());
     records=raw.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).where((x)=>x['kind']==widget.kind).toList();
    });
   }catch(e){if(mounted)setState(()=>error=e.toString());}
   finally{if(mounted)setState(()=>loading=false);}
  }
- bool get canCreate=>scope?['duty']==lpjDuties[widget.kind];
+ bool get canCreate=>scope?['duty']==lpjDuties[widget.kind]||(widget.kind=='lpj_rt'&&scope?['duty']=='rt')||(widget.kind=='lpj_rw'&&scope?['duty']=='rw');
+ Future<void> loadMore()async{
+  final cursor=nextBefore;if(cursor==null||loading)return;
+  try{
+   final result=await widget.api.call('civic_list&before_id='+cursor.toString());
+   if(mounted)setState((){
+    records.addAll((result['items'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).where((x)=>x['kind']==widget.kind));
+    nextBefore=int.tryParse((result['next_before_id']??'').toString());
+   });
+  }catch(e){showError(e.toString());}
+ }
+ void startNew(){
+  for(final e in expenses){e.dispose();}expenses.clear();
+  final now=DateTime.now();period.text=now.year.toString()+'-'+now.month.toString().padLeft(2,'0');
+  opening.text='0';income.text='0';editingId=null;editingVersion=null;
+  setState(()=>creating=true);
+ }
+ Future<void> editRecord(Map<String,dynamic> row)async{
+  try{
+   final res=await widget.api.call('civic_detail&id='+row['id'].toString());
+   final doc=Map<String,dynamic>.from(res['item'] as Map);
+   if(doc['can_edit']!=true)throw ApiError('LPJ tidak dapat diedit.');
+   final p=Map<String,dynamic>.from(doc['payload'] as Map);
+   if(!mounted)return;
+   for(final e in expenses){e.dispose();}expenses.clear();
+   for(final raw in (p['entries'] as List? ?? [])){
+    if(raw is! Map)continue;
+    final e=_Expense();e.activity.text=(raw['activity']??'').toString();e.amount.text=(raw['amount']??0).toString();e.notes.text=(raw['notes']??'').toString();expenses.add(e);
+   }
+   period.text=doc['period'].toString();opening.text=(p['opening']??0).toString();income.text=(p['income']??0).toString();
+   editingId=int.tryParse(doc['id'].toString());editingVersion=doc['version'].toString();
+   if(editingId==null)throw ApiError('ID LPJ tidak valid.');
+   setState(()=>creating=true);
+  }catch(e){showError(e.toString());}
+ }
  String get region {
   if(scope==null)return 'Jabatan LPJ belum terdaftar di server';
-  if(scope?['duty']=='admin')return 'Pemantauan semua wilayah RT/RW • Admin Utama';
+  if(['admin','admin_kelurahan','asn'].contains(scope?['duty']))return 'Pemantauan seluruh wilayah Kelurahan Cikoko';
   final rw=(scope?['rw']??'-').toString();
   final rt=(scope?['rt']??'').toString();
   return (rt.isEmpty?'RW '+rw:'RT '+rt+' / RW '+rw);
@@ -134,13 +170,14 @@ class _LpjPageState extends State<LpjPage> {
   if(confirm!=true||!mounted)return;
   setState(()=>sending=true);
   try{
-   await widget.api.call('civic_submit',body:{
+   await widget.api.call(editingId==null?'civic_submit':'civic_edit',body:{
+    if(editingId!=null)...{'id':editingId,'version':editingVersion},
     'kind':widget.kind,'period':p,
     'fields':{'opening':o,'income':i,'entries':entries},
    });
    if(!mounted)return;
    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('LPJ berhasil dikirim untuk persetujuan.')));
-   setState(()=>creating=false);await reload();
+   setState((){creating=false;editingId=null;editingVersion=null;});await reload();
   }catch(e){showError(e.toString());}
   finally{if(mounted)setState(()=>sending=false);}
  }
@@ -152,7 +189,8 @@ class _LpjPageState extends State<LpjPage> {
   decoration:InputDecoration(labelText:label,prefixText:'Rp ',border:const OutlineInputBorder()),
  ));
  Widget form()=>ListView(padding:const EdgeInsets.all(14),children:[
-  Text(lpjLabels[widget.kind]??'LPJ',style:Theme.of(context).textTheme.titleLarge),
+  Text((editingId==null?'':'Edit #'+editingId.toString()+' · ')+(lpjLabels[widget.kind]??'LPJ'),style:Theme.of(context).textTheme.titleLarge),
+  if(editingId!=null)const Text('Perubahan akan mengulang persetujuan dari Ketua RT/RW.'),
   const SizedBox(height:4),Text('Wilayah dari akun: '+region),
   const SizedBox(height:16),
   Text(widget.kind.startsWith('lpj_lmk')?'Sesuai format LPJ LMK Kelurahan Cikoko • A4 potret':'Sesuai format LPJ RT/RW Kelurahan Cikoko • A4 potret',style:const TextStyle(fontWeight:FontWeight.w600)),
@@ -205,20 +243,21 @@ class _LpjPageState extends State<LpjPage> {
    Text(lpjLabels[widget.kind]??'LPJ',style:Theme.of(context).textTheme.titleLarge),
    const SizedBox(height:8),Text(region),
    const SizedBox(height:12),
-   if(canCreate)FilledButton.icon(onPressed:()=>setState(()=>creating=true),icon:const Icon(Icons.add_circle_outline),label:const Text('Buat LPJ baru'))
-   else if(scope?['duty']=='admin')
-     const Card(child:ListTile(leading:Icon(Icons.visibility_outlined),title:Text('Pemantauan LPJ • hanya baca'),subtitle:Text('Admin Utama melihat LPJ seluruh wilayah. Hanya Bendahara berwenang mengirim, dan Ketua/Bendahara terkait yang menyetujui.')))
+   if(canCreate)FilledButton.icon(onPressed:startNew,icon:const Icon(Icons.add_circle_outline),label:const Text('Buat LPJ baru'))
+   else if(['admin','admin_kelurahan','asn'].contains(scope?['duty']))
+     Card(child:ListTile(leading:const Icon(Icons.visibility_outlined),title:Text(scope?['duty']=='admin'?'Pemantauan LPJ':'Verifikasi LPJ Kelurahan'),subtitle:const Text('Periksa dokumen seluruh wilayah. Verifikasi kelurahan setelah Ketua dan Bendahara menyetujui.')))
    else Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('LPJ disusun oleh Bendahara'),subtitle:Text(widget.kind.startsWith('lpj_lmk')?'Anggota LMK memeriksa dan menandatangani LPJ yang masuk sesuai ketentuan.':'Ketua RT/RW memeriksa dan menandatangani LPJ yang masuk sesuai wilayah.'))),
    const SizedBox(height:16),const Text('Daftar dan status LPJ',style:TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
    if(records.isEmpty)const Card(child:ListTile(title:Text('Belum ada LPJ'),subtitle:Text('LPJ yang dikirim petugas berwenang akan tampil di sini.'))),
    for(final doc in records)
-    Card(child:ListTile(
+    Card(child:Column(children:[ListTile(
      leading:const Icon(Icons.receipt_long_outlined),
      title:Text('Periode '+(doc['period']??'-').toString()),
      subtitle:Text('Status: '+(doc['status']??'-').toString().replaceAll('_',' ')+' • '+(doc['owner_name']??'').toString()),
      trailing:const Icon(Icons.chevron_right),
      onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>LpjDetailPage(api:widget.api,docId:int.tryParse(doc['id'].toString())??0,kind:widget.kind))).then((_)=>reload()),
-    )),
+    ),if(doc['can_edit']==true)TextButton.icon(onPressed:()=>editRecord(doc),icon:const Icon(Icons.edit_outlined),label:const Text('Edit LPJ'))])),
+   if(nextBefore!=null)OutlinedButton(onPressed:loadMore,child:const Text('Muat laporan lebih lama')),
    const SizedBox(height:32),
   ]));
  }
@@ -298,7 +337,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   if(decision=='return'&&submittedReason.length<5){showMessage('Alasan pengembalian minimal 5 karakter');return;}
   setState(()=>busy=true);
   try{
-   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason});
+   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason,'version':doc?['version']});
    if(mounted){showMessage('Status LPJ berhasil diperbarui');await reload();}
   }catch(e){showMessage(e.toString());}
   finally{if(mounted)setState(()=>busy=false);}
@@ -317,7 +356,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
  @override Widget build(BuildContext context){
   final payload=doc?['payload'] is Map?Map<String,dynamic>.from(doc!['payload'] as Map):<String,dynamic>{};
   final approvals=doc?['approvals'] is List?List<dynamic>.from(doc!['approvals'] as List):<dynamic>[];
-  final canReview=expectedSigner.isNotEmpty&&scope?['duty']==expectedSigner;
+  final canReview=doc?['can_review']==true;
   return Scaffold(appBar:AppBar(title:const Text('Detail LPJ')),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):ListView(padding:const EdgeInsets.all(16),children:[
    Text(lpjLabels[widget.kind]??'LPJ',style:Theme.of(context).textTheme.titleLarge),
    const SizedBox(height:8),
