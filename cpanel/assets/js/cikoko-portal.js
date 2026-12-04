@@ -416,7 +416,10 @@ function portalSpecialReviewWithEvidence(row,module,body){
     menunggu_bendahara:kind==='lpj_rt'?'bendahara_rt':'bendahara_rw',menunggu_lmk:'lmk'}[status];
    if(detail.can_review===true){action='civic_review';choices=[['approve','Setujui tahap ini'],['return','Kembalikan untuk revisi']];explanation='Wajib PIN 6 digit untuk persetujuan; wilayah dan penandatangan diverifikasi server.';}
   } else if(module==='rt-rw'){
-   if((role==='rt'&&status==='menunggu_rt')||(role==='rw'&&status==='menunggu_rw')){
+   if(role==='rt'&&detail.requires_reaffirm===true){
+    action='rt_rw_reaffirm';choices=[['approve','Tegaskan ulang persetujuan RT']];
+    explanation='Khusus surat lama yang belum disetujui RW. Gunakan password dan TTD/stempel Ketua RT asal.';
+   } else if((role==='rt'&&status==='menunggu_rt')||(role==='rw'&&status==='menunggu_rw')){
     action='rt_rw_decide';choices=[['approve','Setujui surat'],['reject','Tolak surat']];
     explanation='Wajib kata sandi akun pejabat, tanda tangan dan stempel yang sudah terdaftar.';
    }
@@ -445,7 +448,7 @@ function portalSpecialReviewWithEvidence(row,module,body){
   const noteLabel=node('label','Catatan / alasan');const notes=node('textarea');notes.rows=3;notes.maxLength=1000;
   notes.placeholder='Tuliskan alasan jika menolak, menangguhkan, atau meminta revisi';noteLabel.append(notes);form.append(noteLabel);
   let password=null,pin=null,number=null;
-  if(action==='rt_rw_decide'){
+  if(action==='rt_rw_decide'||action==='rt_rw_reaffirm'){
    const p=node('label','Konfirmasi kata sandi akun');password=node('input');password.type='password';password.autocomplete='off';password.required=true;p.append(password);form.append(p);
   }
   if(action==='civic_review'){
@@ -499,7 +502,7 @@ function portalSpecialReviewWithEvidence(row,module,body){
    }
    const payload=effectiveAction==='waris_request_correction'?{id,codes,notes:note}:
     action==='civic_review'?{id,decision:choice,pin:pin?.value||'',notes:note,version:detail.version}:
-    action==='rt_rw_decide'?{id,decision:choice,note,current_password:password?.value||''}:
+    ['rt_rw_decide','rt_rw_reaffirm'].includes(action)?{id,decision:choice,note,current_password:password?.value||''}:
     action==='pjlp_review'?{request_id:id,decision:choice,reason:note,...(number?.value.trim()?{official_number:number.value.trim()}:{})}:
     action==='pppk_staff_leave_review'?{id,decision:choice,note}:{id,kind:'waris',status:choice};
    submit.disabled=true;error.hidden=true;
@@ -628,7 +631,10 @@ function showData(data){
  if(selected?.dataset.module==='report-monitor'&&permissions['reports:verify'])reviewActions(rows);
  if(selected?.dataset.module==='chat-staff')staffChatActions(rows);
  if(selected?.dataset.module==='chat-user')selfChatActions();
- if(selected?.dataset.module==='rt-rw')rtRwForm(rows);
+ if(selected?.dataset.module==='rt-rw'){
+  rtRwForm(rows);
+  if(data.next_before_id)workspace.append(b('Muat surat lebih lama',async()=>{try{const more=await request('rt_rw_list','GET',null,{before_id:data.next_before_id});showData({...more,items:[...(rows||[]),...(more.items||[])]});}catch(e){show(e.message,true);}}));
+ }
  if(selected?.dataset.module==='lpj'){
   civicForm(rows);
   if(data.next_before_id)workspace.append(b('Muat laporan lebih lama',async()=>{try{const more=await request('civic_list','GET',null,{before_id:data.next_before_id});showData({...more,items:[...(rows||[]),...(more.items||[])]});}catch(e){show(e.message,true);}}));
@@ -1175,7 +1181,7 @@ async function unifiedReviewCenter(){
    case 'civic':{
     return r.can_review===true;
    }
-   case 'letters':return (role==='rt'&&state==='menunggu_rt')||(role==='rw'&&state==='menunggu_rw');
+   case 'letters':return (role==='rt'&&(state==='menunggu_rt'||r.requires_reaffirm===true))||(role==='rw'&&state==='menunggu_rw');
    case 'waris':return Boolean(permissions['reports:verify']&&permissions['waris:verify'])&&!['selesai','ditolak'].includes(state);
    default:return false;
   }
