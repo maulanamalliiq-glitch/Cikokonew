@@ -214,7 +214,7 @@ if(in_array($action,['boarding_list','boarding_save','boarding_verify'],true)){
 }
 
 if(in_array($action,[
- 'rt_rw_list','rt_rw_submit','rt_rw_decide','rt_rw_reaffirm',
+ 'rt_rw_list','rt_rw_detail','rt_rw_submit','rt_rw_decide','rt_rw_reaffirm',
  'rt_rw_officers','rt_rw_officer_assign',
  'rt_rw_signer_status','rt_rw_signer_upload','rt_rw_pdf',
 ],true)){
@@ -223,7 +223,7 @@ if(in_array($action,[
 }
 
 if(in_array($action,[
- 'civic_catalog','civic_list','civic_submit','civic_detail',
+ 'civic_catalog','civic_list','civic_submit','civic_edit','civic_detail',
  'civic_pin_set','civic_review','civic_pdf',
 ],true)){
  require_once __DIR__.'/rt_rw_service.php';
