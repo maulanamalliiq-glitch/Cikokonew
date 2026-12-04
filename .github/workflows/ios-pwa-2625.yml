@@ -1,7 +1,7 @@
-name: iPhone PWA 2627 - icon compatibility
+name: iPhone PWA 2628 - wilayah and icon compatibility
 on:
   push:
-    branches: [fix/ios-icons-2627]
+    branches: [feat/wilayah-hardcheck-2628]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-icons-2627
+  group: ios-icons-2628
   cancel-in-progress: true
 jobs:
   build:
@@ -41,7 +41,7 @@ jobs:
           help="$(flutter build web --help)"
           if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
           if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
-          flutter build web --release --no-tree-shake-icons --base-href /app/ --build-name=2.6.27 --build-number=2627 "${extra[@]}"
+          flutter build web --release --no-tree-shake-icons --base-href /app/ --build-name=2.6.28 --build-number=2628 "${extra[@]}"
           cp web/.htaccess build/web/.htaccess
           cp web/sw.js build/web/sw.js
           cp web/sw.js build/web/service-worker.js
@@ -54,7 +54,7 @@ jobs:
           p=pathlib.Path('flutter/build/web')
           assets=p/'assets'
           original=assets/'fonts/MaterialIcons-Regular.otf'
-          versioned=assets/'fonts/MaterialIcons-2627-iconfix.otf'
+          versioned=assets/'fonts/MaterialIcons-2628-iconfix.otf'
           shutil.copyfile(original,versioned)
           with TTFont(versioned) as font:
               cmap=font.getBestCmap()
@@ -64,13 +64,13 @@ jobs:
           m=json.loads(mf.read_text())
           entries=[x for x in m if x['family']=='MaterialIcons']
           assert len(entries)==1 and entries[0]['fonts'][0]['asset']=='fonts/MaterialIcons-Regular.otf'
-          entries[0]['fonts'][0]['asset']='fonts/MaterialIcons-2627-iconfix.otf'
+          entries[0]['fonts'][0]['asset']='fonts/MaterialIcons-2628-iconfix.otf'
           mf.write_text(json.dumps(m,separators=(',',':')))
           ht=p/'.htaccess'
           ht.write_text(ht.read_text().replace('Header always set Cache-Control "no-cache, must-revalidate"','Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"').replace('AddType application/wasm .wasm','AddType application/wasm .wasm\nAddType font/otf .otf\nAddType font/ttf .ttf\nAddType font/woff .woff\nAddType font/woff2 .woff2\nAddType application/json .json'))
           # Keep installed home-screen start URL and scope unchanged.
           h=p/'index.html'
-          h.write_text(h.read_text().replace('src="flutter_bootstrap.js"','src="flutter_bootstrap.js?v=2627-iconfix"').replace('src="push-client.js"','src="push-client.js?v=2627-iconfix"'))
+          h.write_text(h.read_text().replace('src="flutter_bootstrap.js"','src="flutter_bootstrap.js?v=2628-iconfix"').replace('src="push-client.js"','src="push-client.js?v=2628-iconfix"'))
           PY
       - name: Check package and exact PWA scope
         run: |
@@ -119,7 +119,7 @@ jobs:
           CK_BROWSER=webkit node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-2627-FIX-ICON-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-2628-WILAYAH-SIAP-EKSTRAK
           path: patch/
           include-hidden-files: true
           if-no-files-found: error
@@ -127,6 +127,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CikokoSmart-iPhone-2627-icon-browser-preview
+          name: CikokoSmart-iPhone-2628-icon-browser-preview
           path: /tmp/ck-browser-test/preview*.png
           if-no-files-found: ignore
