@@ -28,13 +28,46 @@ function cikoko_rt_password(array $row,string $provided):void {
         mobile_error('Konfirmasi password akun tidak sesuai.',403);
     }
 }
+/** Add canonical columns to the known legacy letter schema; never remove or
+ * reinterpret historical approvals, or choose a duplicate legacy signer. */
+function cikoko_rt_columns(PDO $db,string $table):array{
+    $q=$db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+    $q->execute([$table]);return $q->fetchAll(PDO::FETCH_COLUMN);
+}
+function cikoko_rt_legacy(PDO $db):bool{
+    return in_array('applicant_id',cikoko_rt_columns($db,'mobile_rt_rw_letters'),true);
+}
+function cikoko_rt_signer_table(PDO $db):string{
+    $cols=cikoko_rt_columns($db,'mobile_rt_rw_signers');
+    return in_array('officer_id',$cols,true)?'mobile_rt_rw_signers_2628':'mobile_rt_rw_signers';
+}
+function cikoko_rt_upgrade_legacy(PDO $db):void{
+    $cols=cikoko_rt_columns($db,'mobile_rt_rw_letters');
+    if(in_array('applicant_id',$cols,true)){
+        foreach(['applicant_address','rt_officer_id','rw_officer_id','form_json','id','status'] as $c)
+          if(!in_array($c,$cols,true))mobile_error('Skema lama tidak dikenali; perlu audit administrator.',503);
+        $defs=['user_id'=>'VARCHAR(80) NULL','rt_approved_by'=>'VARCHAR(80) NULL','rw_approved_by'=>'VARCHAR(80) NULL',
+         'rt_approved_at'=>'DATETIME NULL','rw_approved_at'=>'DATETIME NULL','rt_note'=>'TEXT NULL','rw_note'=>'TEXT NULL',
+         'rt_signature_name'=>'VARCHAR(90) NULL','rt_stamp_name'=>'VARCHAR(90) NULL','rw_signature_name'=>'VARCHAR(90) NULL','rw_stamp_name'=>'VARCHAR(90) NULL'];
+        foreach($defs as $c=>$def)if(!in_array($c,$cols,true))$db->exec("ALTER TABLE mobile_rt_rw_letters ADD COLUMN IF NOT EXISTS `$c` $def");
+        $db->exec("UPDATE mobile_rt_rw_letters SET user_id=applicant_id WHERE user_id IS NULL OR user_id=''");
+    }
+    if(cikoko_rt_signer_table($db)==='mobile_rt_rw_signers_2628'){
+      $db->exec('CREATE TABLE IF NOT EXISTS mobile_rt_rw_signers_2628 (
+        user_id VARCHAR(80) PRIMARY KEY, signature_name VARCHAR(90) NOT NULL, stamp_name VARCHAR(90) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+      // Old signer table may contain several rows per officer. Require fresh
+      // authenticated upload; do not select an arbitrary historical signature.
+    }
+}
 /** Do not silently treat CREATE IF NOT EXISTS as a legacy schema migration. */
 function cikoko_rt_schema_missing(PDO $db):array {
     $required=[
         'mobile_rt_rw_letters'=>['id','user_id','applicant_name','rt','rw','subject','notes','form_json','status',
             'rt_approved_by','rw_approved_by','rt_approved_at','rw_approved_at','rt_note','rw_note',
             'rt_signature_name','rt_stamp_name','rw_signature_name','rw_stamp_name','created_at','updated_at'],
-        'mobile_rt_rw_signers'=>['user_id','signature_name','stamp_name','created_at','updated_at'],
+        cikoko_rt_signer_table($db)=>['user_id','signature_name','stamp_name','created_at','updated_at'],
     ];
     $missing=[];
     $q=$db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
@@ -80,6 +113,7 @@ function cikoko_rt_schema(PDO $db):void {
         mobile_error('Penyimpanan surat RT/RW belum tersedia. Hubungi administrator.',503);
     }
     try{
+        cikoko_rt_upgrade_legacy($db);
         $missing=cikoko_rt_schema_missing($db);
     }catch(Throwable $e){
         error_log('[Cikoko RT_RW_SCHEMA] Column inspection failed.');
@@ -106,7 +140,9 @@ function cikoko_rt_snapshot(string $filename):string {
 }
 function cikoko_rt_can_view(array $letter,array $user,string $uid,?array $account):bool {
     $role=(string)($user['user_role']??'');
-    if($role==='admin'||$role==='admin_kelurahan')return true;
+    if($role==='admin')return true;
+    if(!$account||($account['role']??'')!==$role)return false;
+    if(in_array($role,['admin_kelurahan','asn'],true))return true;
     if($role==='warga')return (string)$letter['user_id']===$uid;
     if(!$account)return false;
     $rw=cikoko_optional_area($account['rw']??'');
@@ -118,6 +154,11 @@ function cikoko_rt_row(array $item):array {
     $item['id']=(int)$item['id'];
     $item['form']=json_decode((string)$item['form_json'],true)?:[];
     $item['requires_reaffirm']=false;
+    $item['pdf_ready']=$item['status']==='terverifikasi';
+    foreach(['rt_signature_name','rt_stamp_name','rw_signature_name','rw_stamp_name'] as $k){
+      $file=(string)($item[$k]??'');
+      if($file===''||basename($file)!==$file||!is_file(__DIR__.'/private/approved/'.$file))$item['pdf_ready']=false;
+    }
     unset($item['form_json'],$item['rt_signature_name'],$item['rt_stamp_name'],
       $item['rw_signature_name'],$item['rw_stamp_name']);
     return $item;
@@ -136,10 +177,13 @@ function cikoko_rt_notify_officers(string $role,string $rt,string $rw,string $ti
 function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,string $uid):void {
     $role=(string)($auth['user_role']??'');
     $account=cikoko_rt_user($uid);
+    if($role!=='admin'&&(!$account||($account['role']??'')!==$role))mobile_error('Akun tidak aktif atau peran berubah.',403);
     cikoko_rt_schema($db);
+    $signerTable=cikoko_rt_signer_table($db);
     if($action==='rt_rw_signer_status'){
+        if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
         if(!in_array($role,['rt','rw'],true))mobile_error('Akses khusus Ketua RT/RW.',403);
-        $q=$db->prepare('SELECT signature_name,stamp_name FROM mobile_rt_rw_signers WHERE user_id=?');
+        $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
         $q->execute([$uid]);$row=$q->fetch(PDO::FETCH_ASSOC);
         $ready=$row && is_file(__DIR__.'/private/'.basename((string)$row['signature_name']))
            && is_file(__DIR__.'/private/'.basename((string)$row['stamp_name']));
@@ -152,22 +196,26 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         $signature=mobile_file('signature',true);
         $stamp=mobile_file('stamp',true);
         try{
-            $q=$db->prepare('SELECT signature_name,stamp_name FROM mobile_rt_rw_signers WHERE user_id=?');
+            $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
             $q->execute([$uid]);$previous=$q->fetch(PDO::FETCH_ASSOC);
-            $st=$db->prepare('INSERT INTO mobile_rt_rw_signers(user_id,signature_name,stamp_name)
+            $st=$db->prepare('INSERT INTO '.$signerTable.'(user_id,signature_name,stamp_name)
               VALUES(?,?,?) ON DUPLICATE KEY UPDATE signature_name=VALUES(signature_name),
               stamp_name=VALUES(stamp_name)');
             $st->execute([$uid,$signature,$stamp]);
-            if($previous)foreach(['signature_name','stamp_name'] as $field){
-                $old=(string)($previous[$field]??'');
-                if($old!==''&&basename($old)===$old)@unlink(__DIR__.'/private/'.$old);
-            }
+            // Keep previous private originals to avoid racing an in-flight approval.
             mobile_json(['ok'=>true,'ready'=>true]);
         }catch(Throwable $e){
             @unlink(__DIR__.'/private/'.$signature);@unlink(__DIR__.'/private/'.$stamp);
             error_log('RT/RW signer save error '.$e->getMessage());
             mobile_error('Penyimpanan TTD/stempel gagal.',503);
         }
+    }
+    if($action==='rt_rw_detail'){
+        if($method!=='GET')mobile_error('Metode tidak diperbolehkan.',405);
+        $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE id=?');$q->execute([(int)($_GET['id']??0)]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row||!cikoko_rt_can_view($row,$auth,$uid,$account))mobile_error('Surat tidak tersedia untuk akun Anda.',404);
+        mobile_json(['ok'=>true,'item'=>cikoko_rt_row($row)]);
     }
     if($action==='rt_rw_pdf'){
         if($method!=='GET')mobile_error('Metode tidak diperbolehkan.',405);
@@ -212,6 +260,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         ],$files);
     }
     if($action==='rt_rw_officers'){
+        if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
         if($role!=='admin')mobile_error('Hanya Admin Utama dapat mengelola wilayah petugas.',403);
         $items=[];
         foreach(db_read('portal_users') as $row)if(in_array($row['role']??'',['rt','rw'],true)){
@@ -259,11 +308,22 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         if(!$birth||$birth->format('Y-m-d')!==$saved['tanggal_lahir']||$birth>new DateTimeImmutable('today',new DateTimeZone('Asia/Jakarta')))
             mobile_error('Tanggal lahir tidak valid.',422);
         $subject='Surat Pengantar RT/RW';
-        $q=$db->prepare('INSERT INTO mobile_rt_rw_letters
-          (user_id,applicant_name,rt,rw,subject,notes,form_json,status)
-          VALUES(?,?,?,?,?,?,?,"menunggu_rt")');
-        $q->execute([$uid,$saved['nama'],$rt,$rw,$subject,$saved['maksud_keperluan'],
-          json_encode($saved,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
+        $json=json_encode($saved,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        if(cikoko_rt_legacy($db)){
+            $officers=['rt'=>[],'rw'=>[]];
+            foreach(db_read('portal_users') as $u){
+              $r=(string)($u['role']??'');
+              if(empty($u['active'])||!isset($officers[$r])||cikoko_optional_area($u['rw']??'')!==$rw||
+                ($r==='rt'&&cikoko_optional_area($u['rt']??'')!==$rt))continue;
+              $officers[$r][]=(string)$u['id'];
+            }
+            if(count($officers['rt'])!==1||count($officers['rw'])!==1)mobile_error('Wilayah harus memiliki satu Ketua RT dan satu Ketua RW aktif.',422);
+            $q=$db->prepare('INSERT INTO mobile_rt_rw_letters(user_id,applicant_id,applicant_name,applicant_address,rt,rw,rt_officer_id,rw_officer_id,subject,notes,form_json,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+            $q->execute([$uid,$uid,$saved['nama'],$saved['alamat'],$rt,$rw,$officers['rt'][0],$officers['rw'][0],$subject,$saved['maksud_keperluan'],$json,'menunggu_rt']);
+        }else{
+            $q=$db->prepare('INSERT INTO mobile_rt_rw_letters(user_id,applicant_name,rt,rw,subject,notes,form_json,status) VALUES(?,?,?,?,?,?,?,?)');
+            $q->execute([$uid,$saved['nama'],$rt,$rw,$subject,$saved['maksud_keperluan'],$json,'menunggu_rt']);
+        }
         $id=(int)$db->lastInsertId();
         mobile_emit('surat','Pengajuan surat diterima','Surat pengantar Anda menunggu verifikasi Ketua RT.','personal',$uid);
         cikoko_rt_notify_officers('rt',$rt,$rw,'Pengajuan surat RT/RW','Surat pengantar baru menunggu pemeriksaan RT.');
@@ -287,7 +347,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
                 $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rw=? ORDER BY id DESC LIMIT 100');
                 $q->execute([$rw]);
             }
-        }elseif(in_array($role,['admin','admin_kelurahan'],true)){
+        }elseif(in_array($role,['admin','admin_kelurahan','asn'],true)){
             $q=$db->query('SELECT * FROM mobile_rt_rw_letters ORDER BY id DESC LIMIT 100');
         }else{
             mobile_error('Tidak berhak melihat surat RT/RW.',403);
@@ -316,7 +376,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         if(!in_array($decision,['approve','reject'],true))mobile_error('Keputusan tidak valid.',422);
         $note=mobile_text($data['note']??'',1000);
         if($decision==='reject'&&$note==='')mobile_error('Alasan penolakan wajib diisi.',422);
-        $q=$db->prepare('SELECT signature_name,stamp_name FROM mobile_rt_rw_signers WHERE user_id=?');
+        $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
         $q->execute([$uid]);$signer=$q->fetch(PDO::FETCH_ASSOC);
         if($decision==='approve' && (!$signer||
             !is_file(__DIR__.'/private/'.basename((string)$signer['signature_name']))||
