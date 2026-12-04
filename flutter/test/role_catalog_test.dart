@@ -52,6 +52,23 @@ void main() {
    expect(modules.any((f)=>f.route=='Tambah Arsip Ahli Waris'),isFalse);
    expect(modules.any((f)=>f.route=='Pesan Masuk'),isFalse);
  });
+ test('LPJ and letter menus align with wilayah roles 2628', () {
+   final expected={
+    'admin':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
+    'admin_kelurahan':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
+    'asn':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
+    'rt':['Laporan LPJ RT','Surat Wilayah'],
+    'rw':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
+    'bendahara_rt':['Laporan LPJ RT'],
+    'bendahara_rw':['Laporan LPJ RT','Laporan LPJ RW'],
+   };
+   for(final item in expected.entries){
+    final routes=modulesForRole(item.key,{}).map((m)=>m.route).toList();
+    for(final route in item.value)expect(routes,contains(route),reason:item.key);
+    if(item.key.startsWith('bendahara'))expect(routes,isNot(contains('Surat Wilayah')));
+   }
+   expect(modulesForRole('warga',{}).any((m)=>m.route=='Laporan LPJ RT'),isFalse);
+ });
  test('Admin Utama mendapat pengelolaan hak akses', () {
    final modules=modulesForRole('admin',{'role:manage':true});
    expect(modules.any((f)=>f.route=='Hak Akses Role'),isTrue);
