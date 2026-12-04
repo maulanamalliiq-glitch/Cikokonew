@@ -73,6 +73,37 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
       onChanged:(v)=>form['jenis_kelamin']!.text=v??'',
     ));
   void refresh() { requests = widget.api.call('rt_rw_list'); }
+  Future<Map<String,dynamic>> moreLetters(Map<String,dynamic> current)async{
+    try{
+      final cursor=int.tryParse((current['next_before_id']??'').toString());
+      if(cursor==null)return current;
+      final data=await widget.api.callWithQuery('rt_rw_list',{'before_id':cursor.toString()});
+      return {...data,'items':[...(current['items'] as List? ?? []),...(data['items'] as List? ?? [])]};
+    }catch(e){flash(e.toString());return current;}
+  }
+  Future<void> viewDetail(Map<String,dynamic> letter)async{
+    final id=cikokoPositiveId(letter);if(id==null)return;
+    try{
+      final response=await widget.api.callWithQuery('rt_rw_detail',{'id':id.toString()});
+      final detail=Map<String,dynamic>.from(response['item'] as Map);
+      final fields=detail['form'] is Map?Map<String,dynamic>.from(detail['form'] as Map):<String,dynamic>{};
+      if(!mounted)return;
+      await showDialog<void>(context:context,builder:(dialog)=>AlertDialog(
+        title:Text('Detail Surat #'+id.toString()),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(statusLabel((detail['status']??'').toString()),style:const TextStyle(fontWeight:FontWeight.bold)),
+          Text('RT '+cikokoAreaLabel(detail['rt'])+' / RW '+cikokoAreaLabel(detail['rw'])),
+          for(final e in const <String,String>{'nama':'Nama','tempat_lahir':'Tempat lahir','tanggal_lahir':'Tanggal lahir','no_ktp_kk':'No. KTP/KK','agama':'Agama','kewarganegaraan':'Kewarganegaraan','pendidikan':'Pendidikan','jenis_kelamin':'Jenis kelamin','status':'Status perkawinan','pekerjaan':'Pekerjaan','alamat':'Alamat','maksud_keperluan':'Maksud / keperluan'}.entries)
+            Padding(padding:const EdgeInsets.only(top:8),child:Text(e.value+': '+(fields[e.key]??'-').toString())),
+          if(detail['rt_approved_at']!=null)Text('Keputusan RT: '+detail['rt_approved_at'].toString()),
+          if(detail['rw_approved_at']!=null)Text('Keputusan RW: '+detail['rw_approved_at'].toString()),
+          if(detail['rt_note']!=null)Text('Catatan RT: '+detail['rt_note'].toString()),
+          if(detail['rw_note']!=null)Text('Catatan RW: '+detail['rw_note'].toString()),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Tutup'))],
+      ));
+    }catch(e){flash(e.toString());}
+  }
   void flash(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -241,8 +272,10 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
             style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
         ]))),
       const SizedBox(height: 14),
-      Text(isWarga ? 'Riwayat Surat Pengantar' : 'Daftar Surat yang Ditangani',
-        style: Theme.of(context).textTheme.titleMedium),
+      Row(children:[
+        Expanded(child:Text(isWarga ? 'Riwayat Surat Pengantar' : 'Daftar Surat yang Ditangani',style: Theme.of(context).textTheme.titleMedium)),
+        IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh),tooltip:'Muat ulang'),
+      ]),
       FutureBuilder<Map<String, dynamic>>(
         future: requests,
         builder: (context, result) {
@@ -287,7 +320,8 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
                 const SizedBox(height: 8),
                 Text(statusLabel('${letter['status'] ?? ''}'),
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-                 if (canVerify && letter['requires_reaffirm']==true)
+                 TextButton.icon(icon:const Icon(Icons.description_outlined),label:const Text('Lihat Detail'),onPressed:()=>viewDetail(letter)),
+                 if (role=='rt' && letter['requires_reaffirm']==true)
                    TextButton.icon(icon:const Icon(Icons.draw_outlined),
                      label:const Text('Lengkapi TTD Surat Lama'),
                      onPressed:()=>reaffirmLegacy(letter)),
@@ -313,6 +347,7 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
                     icon: const Icon(Icons.fact_check_outlined),
                     label: const Text('Verifikasi'))),
               ]))),
+            if(result.data?['next_before_id']!=null)OutlinedButton.icon(onPressed:()=>setState(()=>requests=moreLetters(result.data!)),icon:const Icon(Icons.expand_more),label:const Text('Muat surat lebih lama')),
           ]);
         },
       ),
