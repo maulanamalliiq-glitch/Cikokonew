@@ -26,7 +26,7 @@ const alertBox=document.getElementById('ckp-alert'),refresh=document.getElementB
 // Original permission-filtered module buttons stay authoritative for routing/actions.
 const quickSearch=root.querySelector('#ckp-quick-search');
 const quickMenu=root.querySelector('#ckp-quick-module');
-let permissions={},selected=null,exportRows=[],lastResponse=null,initializing=false;
+let permissions={},selected=null,exportRows=[],lastResponse=null,initializing=false,loadGeneration=0;
 function quickItems(search=''){
  const term=String(search).trim().toLocaleLowerCase('id-ID');
  return nav.filter(item=>!item.hidden&&(!term||item.textContent.toLocaleLowerCase('id-ID').includes(term)||String(item.dataset.description||'').toLocaleLowerCase('id-ID').includes(term)));
@@ -79,7 +79,7 @@ function request(action,method='GET',payload=null,params={}){
    const contentType=response.headers.get('content-type')||'';
    if(!contentType.includes('application/json'))throw new Error('Server tidak mengirim JSON. Periksa konfigurasi API.');
    const data=await response.json();
-   if(!response.ok||data.ok===false)throw new Error(data.error||`HTTP ${response.status}`);
+   if(!response.ok||!data||typeof data!=='object'||Array.isArray(data)||data.ok!==true)throw new Error(data?.error||`Respons API tidak valid (HTTP ${response.status})`);
    return data;
  }).catch(error=>{if(error.name==='AbortError')throw new Error('Waktu koneksi API habis. Tekan Perbarui untuk mencoba lagi.');throw error;}).finally(()=>clearTimeout(timer));
 }
@@ -424,7 +424,8 @@ function portalSpecialReviewWithEvidence(row,module,body){
     explanation='Wajib kata sandi akun pejabat, tanda tangan dan stempel yang sudah terdaftar.';
    }
   } else if(module==='pjlp-leave-admin'){
-   if(['admin','admin_kelurahan'].includes(role)&&['pending_admin','pending_supervisor','pending_lurah'].includes(status)){
+   if(detail.can_cancel===true&&status==='approved')body.append(pjlpCancelButton(detail));
+   if((detail.review_stage==='supervisor'&&['asn','admin_kelurahan'].includes(role))||(detail.review_stage==='lurah'&&role==='lurah')){
     action='pjlp_review';choices=[['approve','Setujui cuti'],['revision','Minta revisi'],['defer','Tangguhkan'],['reject','Tolak']];
     explanation='API akan memeriksa jatah, penomoran surat, data pejabat, serta QR sebelum persetujuan.';
    }
@@ -454,10 +455,7 @@ function portalSpecialReviewWithEvidence(row,module,body){
   if(action==='civic_review'){
    const p=node('label','PIN pejabat (6 digit untuk persetujuan)');pin=node('input');pin.type='password';pin.inputMode='numeric';pin.maxLength=6;pin.autocomplete='off';p.append(pin);form.append(p);
   }
-  if(action==='pjlp_review'){
-   const p=node('label','Nomor surat (opsional — otomatis jika kosong)');number=node('input');number.type='text';number.maxLength=100;
-   number.placeholder='Contoh: 35/KG 11.01';p.append(number);form.append(p);
-  }
+  if(action==='pjlp_review')area.append(node('p',detail.review_stage==='lurah'?'Nomor dan PDF diterbitkan otomatis setelah persetujuan Lurah.':'Persetujuan Kasi Ekbang meneruskan cuti kepada Lurah.','ckp-hint'));
   let correctionBox=null;
   if(action==='status'&&module==='waris'){
    correctionBox=node('fieldset');correctionBox.hidden=true;
@@ -644,7 +642,7 @@ function showData(data){
  if(selected?.dataset.module==='pjlp-attendance')pjlpAttendanceForm();
  if(selected?.dataset.module==='pppk-attendance'||selected?.dataset.module==='pppk-daily')pppkAttendanceForm();
  if(selected?.dataset.module==='pppk-performance')pppkPerformanceForm(rows);
- if(selected?.dataset.module==='pjlp-leave'){leaveForm('pjlp');request('pjlp_list').then(x=>pjlpPdfLinks(x.items||[])).catch(()=>{});}
+ if(selected?.dataset.module==='pjlp-leave'){const generation=loadGeneration;leaveForm('pjlp');request('pjlp_list').then(x=>{if(generation===loadGeneration&&selected?.dataset.module==='pjlp-leave')pjlpPdfLinks(x.items||[]);}).catch(e=>{if(generation===loadGeneration)show(e.message,true);});}
  if(selected?.dataset.module==='pppk-leave')leaveForm('pppk');
  if(selected?.dataset.module==='pppk-leave-admin')pppkLeaveReview(rows);
  if(selected?.dataset.module==='pjlp-leave-admin'&&role==='admin'){
@@ -1084,8 +1082,25 @@ function pjlpMonitorForm(data){if(!Array.isArray(data.staff)||!data.staff.length
   const anchor=docLink('pjlp_month_pdf',params.user_id,'Pratinjau PDF');const href=new URL(anchor.href);href.searchParams.delete('id');href.searchParams.set('user_id',params.user_id);href.searchParams.set('month',params.month);anchor.href=href;workspace.prepend(anchor);
  }catch(err){show(err.message,true);}finally{btn.disabled=false;}});s.append(f);
 }
-function pjlpPdfLinks(rows){if(!Array.isArray(rows))return;const approved=rows.filter(r=>r.status==='approved'&&r.id);if(!approved.length)return;
- const s=section('Arsip surat cuti PJLP (PDF final)');const wraps=node('div',null,'ckp-tools');approved.slice(0,40).forEach(r=>wraps.append(docLink('pjlp_pdf',r.id,`Surat #${r.id}`)));s.append(wraps);
+function pjlpCancelButton(r){
+ const btn=b('Batalkan & kembalikan saldo '+Number(r.requested_days)+' hari',async()=>{
+  if(r.can_cancel!==true||!['admin','admin_kelurahan'].includes(role))return;
+  const days=Number(r.requested_days),id=Number(r.id);
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(days)||days<1)return;
+  const reason=prompt('Alasan pembatalan cuti (wajib):','');if(!reason?.trim())return;
+  if(!confirm('Pastikan seluruh cuti tidak digunakan. Batalkan surat #'+id+' dan kembalikan '+days+' hari?'))return;
+  btn.disabled=true;try{const result=await request('pjlp_cancel','POST',{request_id:id,expected_days:days,reason:reason.trim(),confirm:'TIDAK_CUTI'});await openSelected();show('Saldo '+result.returned_days+' hari dikembalikan.');}catch(err){show(err.message,true);}finally{btn.disabled=false;}
+ });return btn;
+}
+function pjlpPdfLinks(rows){if(!Array.isArray(rows))return;
+ const approved=rows.filter(r=>r.status==='approved'&&r.id);
+ const cancelled=rows.filter(r=>r.status==='cancelled');
+ const pending=rows.filter(r=>r.review_stage&&String(r.status).startsWith('pending_'));
+ if(!approved.length&&!cancelled.length&&!pending.length)return;
+ const s=section('Surat cuti PJLP & status persetujuan');
+ for(const r of approved){const line=node('div',null,'ckp-tools');line.append(docLink('pjlp_pdf',r.id,'Surat #'+r.id));if(r.can_cancel===true)line.append(pjlpCancelButton(r));s.append(line);}
+ for(const r of pending){const line=node('div',null,'ckp-tools');line.append(docLink('pjlp_preview',r.id,'Pratinjau #'+r.id),b('Periksa pengajuan',()=>openPortalLightbox({...r,_reviewModule:'pjlp-leave-admin'})));s.append(line);}
+ for(const r of cancelled)s.append(node('p','#'+r.id+' dibatalkan · saldo kembali '+r.returned_days+' hari · '+(r.cancellation_reason||''),'ckp-hint'));
 }
 
 /* 2598: One unified queue, multiple authoritative workflows, unchanged server rules. */
@@ -1174,7 +1189,7 @@ async function unifiedReviewCenter(){
    case 'officer':return Boolean(permissions['reports:view']&&permissions['reports:verify'])&&
      ['report','ppsu','fkdm'].includes(String(r.source||''))&&!['selesai','ditolak'].includes(state);
    case 'pppk':return ['admin','admin_kelurahan'].includes(role)&&state==='pending_admin';
-   case 'pjlp':return ['admin','admin_kelurahan'].includes(role)&&state.startsWith('pending_');
+   case 'pjlp':return (r.review_stage==='supervisor'&&['asn','admin_kelurahan'].includes(role))||(r.review_stage==='lurah'&&role==='lurah');
    case 'pppkLeave':return (state==='pending_admin'&&['admin','admin_kelurahan'].includes(role))||
      (state==='pending_supervisor'&&['asn','admin_kelurahan'].includes(role))||
      (state==='pending_lurah'&&role==='lurah');
@@ -1322,15 +1337,15 @@ function sickAdminPanel(data){
  }
  workspace.append(panel);
 }
-async function openSelected(){if(!selected)return;syncQuickMenu();closePortalLightbox();hideMessage();const action=selected.dataset.action;
+async function openSelected(){if(!selected)return;const generation=++loadGeneration,target=selected;syncQuickMenu();closePortalLightbox();hideMessage();const action=target.dataset.action;
  title.textContent=selected.textContent;desc.textContent=selected.dataset.description||'';document.getElementById('ckp-breadcrumb').textContent='Portal / '+selected.closest('[data-group]').dataset.group;
  nav.forEach(n=>n.classList.toggle('active',n===selected));clear(workspace);workspace.append(node('p','Memuat data bersama…','ckp-loading'));
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
  try{const params={};if(['pjlp_self_dashboard','pjlp_monitor_dashboard','pppk_staff_attendance_me'].includes(action))params.month=safeDate();
-   const data=await request(action,'GET',null,params);if(selected.dataset.module==='account-admin')accountManager(data);
+   const data=await request(action,'GET',null,params);if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;if(selected.dataset.module==='account-admin')accountManager(data);
    else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else showData(data);
    document.getElementById('ckp-api-status').textContent='Izin berhasil dimuat';
- }catch(err){clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));document.getElementById('ckp-api-status').textContent='Perlu pemeriksaan';}
+ }catch(err){if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));document.getElementById('ckp-api-status').textContent='Perlu pemeriksaan';}
 }
 function exportCsv(){if(!exportRows.length)return;const columns=[...new Set(exportRows.filter(x=>x&&typeof x==='object').flatMap(x=>Object.keys(x)))].filter(k=>!/(password|hash|token|photo_base64|nik|private|qr_file)/i.test(k));
  const cell=v=>{let txt=String(v===null||v===undefined?'':typeof v==='object'?JSON.stringify(v):v);if(/^[\s]*[=+@\-]/.test(txt))txt="'"+txt;return '"'+txt.replaceAll('"','""')+'"';};
