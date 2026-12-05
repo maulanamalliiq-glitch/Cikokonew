@@ -26,7 +26,7 @@ async function run(engine){
   await page.locator('#ckp-quick-module option[value=foundation]').waitFor({state:'attached'});
   assert.equal(permissions,1,'Duplicate script must not duplicate permission requests');
   await page.locator('#ckp-quick-module').selectOption('foundation');
-  await page.locator('#ckp-title').getByText('Pemeriksaan fondasi 2629',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('#ckp-title').textContent==='Pemeriksaan fondasi 2629');
   // Simulate wrapper replacing embedded panel without executing inserted scripts.
   await page.evaluate(h=>{const doc=new DOMParser().parseFromString(h,'text/html');document.querySelector('#fixture-wrapper').innerHTML=doc.querySelector('#fixture-wrapper').innerHTML;},html);
   await page.locator('.ckp-shell[data-ckp-state=ready]').waitFor();
