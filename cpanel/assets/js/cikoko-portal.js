@@ -79,7 +79,7 @@ function request(action,method='GET',payload=null,params={}){
    const contentType=response.headers.get('content-type')||'';
    if(!contentType.includes('application/json'))throw new Error('Server tidak mengirim JSON. Periksa konfigurasi API.');
    const data=await response.json();
-   if(!response.ok||!data||typeof data!=='object'||Array.isArray(data)||data.ok!==true)throw new Error(data?.error||`Respons API tidak valid (HTTP ${response.status})`);
+   if(!response.ok||!data||typeof data!=='object'||Array.isArray(data)||data.ok===false||(method==='POST'&&data.ok!==true))throw new Error(data?.error||`Respons API tidak valid (HTTP ${response.status})`);
    return data;
  }).catch(error=>{if(error.name==='AbortError')throw new Error('Waktu koneksi API habis. Tekan Perbarui untuk mencoba lagi.');throw error;}).finally(()=>clearTimeout(timer));
 }
