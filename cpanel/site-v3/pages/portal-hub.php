@@ -41,6 +41,7 @@ $catalog=[
  ['id'=>'chat-user','title'=>'Chat dengan petugas','desc'=>'Kirim pesan dan lihat riwayat balasan','action'=>'chat','roles'=>'*','group'=>'Komunikasi','hideOnChatPermission'=>true],
  ['id'=>'events','title'=>'Notifikasi saya','desc'=>'Notifikasi pribadi, progres pengajuan, dan keputusan','action'=>'events','roles'=>'*','group'=>'Komunikasi'],
  ['id'=>'account-admin','title'=>'Semua akun & penambahan akun','desc'=>'Tambah akun untuk setiap role, aktif/nonaktif, email, reset password','action'=>'accounts_list','roles'=>['admin'],'group'=>'Super Admin'],
+ ['id'=>'foundation','title'=>'Pemeriksaan fondasi 2629','desc'=>'Periksa struktur tabel dan kebutuhan migrasi; bukan uji tulis produksi','action'=>'foundation_status','roles'=>['admin'],'group'=>'Super Admin'],
  ['id'=>'role-access','title'=>'Hak akses seluruh role','desc'=>'Izin modul dan penunjukan petugas chat','action'=>'role_permissions','roles'=>['admin'],'group'=>'Super Admin'],
 ];
 $groupOrder=['Ringkasan','Laporan','Form Laporan','Pegawai','Wilayah & Surat','Layanan','Komunikasi','Super Admin'];
