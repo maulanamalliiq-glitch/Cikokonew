@@ -5,7 +5,7 @@ if(window.__ckPortalBoot2629){window.__ckPortalBoot2629();return;}
 window.__ckPortalLoader2624=true;
 function initCikokoPortal(){
 const root=[...document.querySelectorAll('.ckp-shell')].at(-1);if(!root||root.dataset.ckpInitialized==='1')return;
-if(!['ckp-workspace','ckp-title','ckp-description','ckp-alert','ckp-refresh','ckp-export','ckp-search','ckp-permissions-count','ckp-modules-count','ckp-api-status'].every(id=>root.querySelector('#'+id)))return;
+if(!['ckp-workspace','ckp-title','ckp-description','ckp-alert','ckp-refresh','ckp-export','ckp-search','ckp-permissions-count','ckp-modules-count','ckp-api-status','ckp-breadcrumb'].every(id=>root.querySelector('#'+id)))return;
 root.dataset.ckpInitialized='1';root.dataset.ckpState='starting';
 const api=root.dataset.portalApi,csrf=root.dataset.csrf,role=root.dataset.role;
 // Unified 2598: one verification queue for authorized offices, using the
@@ -1378,7 +1378,11 @@ function sickAdminPanel(data){
  }
  workspace.append(panel);
 }
-async function openSelected(){if(!selected)return;const generation=++loadGeneration,target=selected;syncQuickMenu();closePortalLightbox();hideMessage();const action=target.dataset.action;
+async function openSelected(){if(!selected||selected.hidden)return;const generation=++loadGeneration,target=selected;
+ // Open the selected accordion on direct links and menu transitions. The
+ // standalone staff portal uses closed <details> groups by default.
+ const group=target.closest('details[data-group]');if(group)group.open=true;
+ syncQuickMenu();closePortalLightbox();hideMessage();const action=target.dataset.action;
  title.textContent=selected.textContent;desc.textContent=selected.dataset.description||'';root.querySelector('#ckp-breadcrumb').textContent='Portal / '+selected.closest('[data-group]').dataset.group;
  nav.forEach(n=>n.classList.toggle('active',n===selected));clear(workspace);workspace.append(node('p','Memuat data bersama…','ckp-loading'));
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
@@ -1416,7 +1420,7 @@ async function init(){if(initializing||!root.isConnected)return;initializing=tru
    selected=null;nav.forEach(item=>item.hidden=true);populateQuickMenu();
  }finally{initializing=false;}
 }
-nav.forEach(n=>n.addEventListener('click',()=>{selected=n;openSelected();}));
+nav.forEach(n=>n.addEventListener('click',()=>{if(n.hidden)return;selected=n;openSelected();}));
 if(quickMenu)quickMenu.addEventListener('change',()=>{
  const target=nav.find(item=>item.dataset.module===quickMenu.value&&!item.hidden);
  if(target){selected=target;openSelected();}
