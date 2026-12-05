@@ -1,11 +1,12 @@
 /* Cikoko 2582 - Website / Android share one authoritative API and identity. */
 (()=>{'use strict';
 // Prevent duplicate listeners when the embedded page emits this script twice.
-if(window.__ckPortalLoader2624)return;window.__ckPortalLoader2624=true;
+if(window.__ckPortalBoot2629){window.__ckPortalBoot2629();return;}
+window.__ckPortalLoader2624=true;
 function initCikokoPortal(){
-const root=document.querySelector('.ckp-shell');if(!root||root.dataset.ckpInitialized==='1')return;
+const root=[...document.querySelectorAll('.ckp-shell')].at(-1);if(!root||root.dataset.ckpInitialized==='1')return;
 if(!['ckp-workspace','ckp-title','ckp-description','ckp-alert','ckp-refresh','ckp-export','ckp-search','ckp-permissions-count','ckp-modules-count','ckp-api-status'].every(id=>root.querySelector('#'+id)))return;
-root.dataset.ckpInitialized='1';
+root.dataset.ckpInitialized='1';root.dataset.ckpState='starting';
 const api=root.dataset.portalApi,csrf=root.dataset.csrf,role=root.dataset.role;
 // Unified 2598: one verification queue for authorized offices, using the
 // existing Mobile API and its server-side stage/role validation.
@@ -19,9 +20,9 @@ if(role!=='warga'){
   option.textContent='Pusat Verifikasi Semua Laporan';reportGroup.append(option);
  }
 }
-const nav=[...root.querySelectorAll('[data-module]')],workspace=document.getElementById('ckp-workspace');
-const title=document.getElementById('ckp-title'),desc=document.getElementById('ckp-description');
-const alertBox=document.getElementById('ckp-alert'),refresh=document.getElementById('ckp-refresh'),exportButton=document.getElementById('ckp-export');
+const nav=[...root.querySelectorAll('[data-module]')],workspace=root.querySelector('#ckp-workspace');
+const title=root.querySelector('#ckp-title'),desc=root.querySelector('#ckp-description');
+const alertBox=root.querySelector('#ckp-alert'),refresh=root.querySelector('#ckp-refresh'),exportButton=root.querySelector('#ckp-export');
 // The compact chooser is only shown inside the existing Super Admin sidebar layout.
 // Original permission-filtered module buttons stay authoritative for routing/actions.
 const quickSearch=root.querySelector('#ckp-quick-search');
@@ -139,7 +140,7 @@ function closePortalLightbox(){
  if(portalFocusBefore?.isConnected)portalFocusBefore.focus();portalFocusBefore=null;
 }
 function stylePortalLightbox(){
- if(document.getElementById('ckp-lightbox-2591-style'))return;
+ if(root.querySelector('#ckp-lightbox-2591-style'))return;
  const sheet=document.createElement('style');sheet.id='ckp-lightbox-2591-style';
  sheet.textContent=`
  .ckp-detail-open{appearance:none;border:1px solid #bfd5f4;border-radius:9px;background:#eef5ff;
@@ -1338,21 +1339,21 @@ function sickAdminPanel(data){
  workspace.append(panel);
 }
 async function openSelected(){if(!selected)return;const generation=++loadGeneration,target=selected;syncQuickMenu();closePortalLightbox();hideMessage();const action=target.dataset.action;
- title.textContent=selected.textContent;desc.textContent=selected.dataset.description||'';document.getElementById('ckp-breadcrumb').textContent='Portal / '+selected.closest('[data-group]').dataset.group;
+ title.textContent=selected.textContent;desc.textContent=selected.dataset.description||'';root.querySelector('#ckp-breadcrumb').textContent='Portal / '+selected.closest('[data-group]').dataset.group;
  nav.forEach(n=>n.classList.toggle('active',n===selected));clear(workspace);workspace.append(node('p','Memuat data bersama…','ckp-loading'));
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
  try{const params={};if(['pjlp_self_dashboard','pjlp_monitor_dashboard','pppk_staff_attendance_me'].includes(action))params.month=safeDate();
    const data=await request(action,'GET',null,params);if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;if(selected.dataset.module==='account-admin')accountManager(data);
    else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else showData(data);
-   document.getElementById('ckp-api-status').textContent='Izin berhasil dimuat';
- }catch(err){if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));document.getElementById('ckp-api-status').textContent='Perlu pemeriksaan';}
+   root.querySelector('#ckp-api-status').textContent='Izin berhasil dimuat';
+ }catch(err){if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));root.querySelector('#ckp-api-status').textContent='Perlu pemeriksaan';}
 }
 function exportCsv(){if(!exportRows.length)return;const columns=[...new Set(exportRows.filter(x=>x&&typeof x==='object').flatMap(x=>Object.keys(x)))].filter(k=>!/(password|hash|token|photo_base64|nik|private|qr_file)/i.test(k));
  const cell=v=>{let txt=String(v===null||v===undefined?'':typeof v==='object'?JSON.stringify(v):v);if(/^[\s]*[=+@\-]/.test(txt))txt="'"+txt;return '"'+txt.replaceAll('"','""')+'"';};
  const csv='\ufeff'+[columns.map(cell).join(','),...exportRows.map(r=>columns.map(k=>cell(r[k])).join(','))].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=node('a');a.href=URL.createObjectURL(blob);a.download=`cikoko-${selected?.dataset.module||'laporan'}-${safeDate()}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-async function init(){if(initializing)return;initializing=true;try{const data=await request('permissions');if(!data.capabilities||typeof data.capabilities!=='object'||Array.isArray(data.capabilities))throw new Error('Respons izin akun tidak valid.');permissions=data.capabilities;
+async function init(){if(initializing||!root.isConnected)return;initializing=true;root.dataset.ckpState='checking';root.querySelector('#ckp-api-status').textContent='Memeriksa API…';try{const data=await request('permissions');if(!data.capabilities||typeof data.capabilities!=='object'||Array.isArray(data.capabilities))throw new Error('Respons izin akun tidak valid.');permissions=data.capabilities;
    const chatEnabled=Boolean(permissions['chat:reply']);let count=0;
    nav.forEach(item=>{const permission=item.dataset.permission;
      const allowed=(!permission||permissions[permission])&&
@@ -1363,14 +1364,15 @@ async function init(){if(initializing)return;initializing=true;try{const data=aw
      item.hidden=!allowed;if(allowed)count++;
    });root.querySelectorAll('[data-group]').forEach(g=>{g.hidden=![...g.querySelectorAll('[data-module]')].some(x=>!x.hidden);});
    populateQuickMenu();
-   document.getElementById('ckp-permissions-count').textContent=Object.values(permissions).filter(Boolean).length+' izin';
-   document.getElementById('ckp-modules-count').textContent=count+' modul';
-   document.getElementById('ckp-api-status').textContent='Izin berhasil dimuat';
+   root.querySelector('#ckp-permissions-count').textContent=Object.values(permissions).filter(Boolean).length+' izin';
+   root.querySelector('#ckp-modules-count').textContent=count+' modul';
+   root.querySelector('#ckp-api-status').textContent='Izin berhasil dimuat';
+   root.dataset.ckpState='ready';
    const requested=new URL(location.href).searchParams.get('module');
    selected=nav.find(i=>i.dataset.module===requested&&!i.hidden)||nav.find(i=>i.dataset.module==='overview'&&!i.hidden)||nav.find(i=>!i.hidden)||null;if(selected)await openSelected();else workspace.textContent='Belum ada fitur yang diberikan kepada akun ini.';
- }catch(e){document.getElementById('ckp-api-status').textContent='Terputus';
+ }catch(e){root.dataset.ckpState='error';root.querySelector('#ckp-api-status').textContent='Terputus';
    workspace.textContent='Tidak dapat memeriksa izin akun: '+e.message+' Jangan lanjutkan tindakan administrasi hingga API tersedia.';
-   document.getElementById('ckp-permissions-count').textContent='—';document.getElementById('ckp-modules-count').textContent='—';
+   root.querySelector('#ckp-permissions-count').textContent='—';root.querySelector('#ckp-modules-count').textContent='—';
    selected=null;nav.forEach(item=>item.hidden=true);populateQuickMenu();
  }finally{initializing=false;}
 }
@@ -1388,7 +1390,7 @@ if(quickSearch){
  });
 }
 refresh.addEventListener('click',()=>selected?openSelected():init());exportButton.addEventListener('click',exportCsv);
-document.getElementById('ckp-search').addEventListener('input',e=>{
+root.querySelector('#ckp-search').addEventListener('input',e=>{
  const q=e.target.value.toLocaleLowerCase('id').trim();
  nav.forEach(n=>{
    const matched=!q||n.textContent.toLocaleLowerCase('id').includes(q)||n.dataset.description.toLocaleLowerCase('id').includes(q);
@@ -1402,10 +1404,11 @@ init();
 }
 // Admin uses AJAX to swap its central panel. Reinitialize against the new
 // DOM without reloading the page; opening unrelated sections does nothing.
-function bootPortal(){try{initCikokoPortal();}catch(error){const root=document.querySelector('.ckp-shell');if(!root)return;root.dataset.ckpInitialized='1';const w=root.querySelector('#ckp-workspace');if(w)w.textContent='Portal gagal dimulai. Muat ulang halaman (Ctrl+F5).';const status=root.querySelector('#ckp-api-status');if(status)status.textContent='Perlu pemeriksaan';console.error('Cikoko portal initialization',error);}}
+function bootPortal(){try{initCikokoPortal();}catch(error){const root=[...document.querySelectorAll('.ckp-shell')].at(-1);if(!root)return;root.dataset.ckpInitialized='1';root.dataset.ckpState='error';const w=root.querySelector('#ckp-workspace');if(w)w.textContent='Portal gagal dimulai. Muat ulang halaman (Ctrl+F5).';const status=root.querySelector('#ckp-api-status');if(status)status.textContent='Perlu pemeriksaan';console.error('Cikoko portal initialization',error);}}
+window.__ckPortalBoot2629=bootPortal;
 document.addEventListener('cikoko:admin-panel-loaded',bootPortal);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootPortal,{once:true});
-const observer=new MutationObserver(()=>{const root=document.querySelector('.ckp-shell');if(root&&root.dataset.ckpInitialized!=='1')bootPortal();});
+const observer=new MutationObserver(()=>{const root=[...document.querySelectorAll('.ckp-shell')].at(-1);if(root&&root.dataset.ckpInitialized!=='1')bootPortal();});
 observer.observe(document.documentElement,{childList:true,subtree:true});
 bootPortal();
 })();
