@@ -122,7 +122,7 @@ class _LpjPageState extends State<LpjPage> {
  }
  String get region {
   if(scope==null)return 'Jabatan LPJ belum terdaftar di server';
-  if(['admin','admin_kelurahan','asn'].contains(scope?['duty']))return 'Pemantauan seluruh wilayah Kelurahan Cikoko';
+  if(['admin','admin_kelurahan','asn','lurah'].contains(scope?['duty']))return 'Pemantauan seluruh wilayah Kelurahan Cikoko';
   final rw=(scope?['rw']??'-').toString();
   final rt=(scope?['rt']??'').toString();
   return (rt.isEmpty?'RW '+rw:'RT '+rt+' / RW '+rw);
@@ -244,8 +244,8 @@ class _LpjPageState extends State<LpjPage> {
    const SizedBox(height:8),Text(region),
    const SizedBox(height:12),
    if(canCreate)FilledButton.icon(onPressed:startNew,icon:const Icon(Icons.add_circle_outline),label:const Text('Buat LPJ baru'))
-   else if(['admin','admin_kelurahan','asn'].contains(scope?['duty']))
-     Card(child:ListTile(leading:const Icon(Icons.visibility_outlined),title:Text(scope?['duty']=='admin'?'Pemantauan LPJ':'Verifikasi LPJ Kelurahan'),subtitle:const Text('Periksa dokumen seluruh wilayah. Verifikasi kelurahan setelah Ketua dan Bendahara menyetujui.')))
+   else if(['admin','admin_kelurahan','asn','lurah'].contains(scope?['duty']))
+     Card(child:ListTile(leading:const Icon(Icons.visibility_outlined),title:Text(scope?['duty']=='admin'?'Pemantauan LPJ':'Verifikasi LPJ Kelurahan'),subtitle:Text(widget.kind.startsWith('lpj_lmk')?'Verifikasi Lurah setelah pemeriksaan anggota LMK.':'Periksa dokumen seluruh wilayah. Verifikasi kelurahan setelah Ketua dan Bendahara menyetujui.')))
    else Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('LPJ disusun oleh Bendahara'),subtitle:Text(widget.kind.startsWith('lpj_lmk')?'Anggota LMK memeriksa dan menandatangani LPJ yang masuk sesuai ketentuan.':'Ketua RT/RW memeriksa dan menandatangani LPJ yang masuk sesuai wilayah.'))),
    const SizedBox(height:16),const Text('Daftar dan status LPJ',style:TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
    if(records.isEmpty)const Card(child:ListTile(title:Text('Belum ada LPJ'),subtitle:Text('LPJ yang dikirim petugas berwenang akan tampil di sini.'))),
@@ -253,7 +253,7 @@ class _LpjPageState extends State<LpjPage> {
     Card(child:Column(children:[ListTile(
      leading:const Icon(Icons.receipt_long_outlined),
      title:Text('Periode '+(doc['period']??'-').toString()),
-     subtitle:Text('Status: '+(doc['status']??'-').toString().replaceAll('_',' ')+' • '+(doc['owner_name']??'').toString()),
+     subtitle:Text('RT '+(doc['rt']??'-').toString()+' / RW '+(doc['rw']??'-').toString()+'\nStatus: '+(doc['status']??'-').toString().replaceAll('_',' ')+' • '+(doc['owner_name']??'').toString()),
      trailing:const Icon(Icons.chevron_right),
      onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>LpjDetailPage(api:widget.api,docId:int.tryParse(doc['id'].toString())??0,kind:widget.kind))).then((_)=>reload()),
     ),if(doc['can_edit']==true)TextButton.icon(onPressed:()=>editRecord(doc),icon:const Icon(Icons.edit_outlined),label:const Text('Edit LPJ'))])),
@@ -343,13 +343,14 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   finally{if(mounted)setState(()=>busy=false);}
  }
  void showMessage(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
- Future<void> printPdf()async{
+ Future<void> printPdf({bool download=false})async{
   setState(()=>busy=true);
   try{
    final response=await http.get(Uri.parse(CikokoApi.root+'?action=civic_pdf&id='+widget.docId.toString()),headers:widget.api.authHeaders()).timeout(const Duration(seconds:45));
    final data=response.bodyBytes;
    if(response.statusCode!=200||data.length<4||String.fromCharCodes(data.take(4))!='%PDF')throw ApiError('PDF belum tersedia atau belum dapat dicetak.');
-   await Printing.layoutPdf(onLayout:(_)=>data,name:'Cikoko-LPJ-'+widget.docId.toString());
+   if(download){await Printing.sharePdf(bytes:data,filename:'Cikoko-LPJ-'+widget.docId.toString()+'.pdf');}
+   else{await Printing.layoutPdf(onLayout:(_)=>data,name:'Cikoko-LPJ-'+widget.docId.toString());}
   }catch(e){showMessage(e.toString());}
   finally{if(mounted)setState(()=>busy=false);}
  }
@@ -373,7 +374,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
     if(row is Map)ListTile(title:Text((row['activity']??'').toString()),subtitle:Text((row['notes']??'').toString()),trailing:Text('Rp '+(row['amount']??0).toString())),
    const Divider(),
    const Text('Riwayat persetujuan',style:TextStyle(fontWeight:FontWeight.bold)),
-   for(final a in approvals)if(a is Map)ListTile(leading:const Icon(Icons.verified_outlined),title:Text((a['duty']??'').toString()+' • '+(a['action']??'').toString()),subtitle:Text((a['created_at']??'').toString())),
+   for(final a in approvals)if(a is Map)ListTile(leading:const Icon(Icons.verified_outlined),title:Text((a['duty']??'').toString()+' • '+(a['action']??'').toString()),subtitle:Text((a['created_at']??'').toString()+'\n'+(a['notes']??'').toString())),
    const SizedBox(height:14),
    if(canReview)OutlinedButton.icon(onPressed:busy?null:setupPin,icon:const Icon(Icons.lock_outline),label:const Text('Atur / Ganti PIN Persetujuan')),
    if(canReview)Row(children:[
@@ -381,8 +382,51 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
     const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:busy?null:()=>decide('return'),child:const Text('Kembalikan'))),
    ]),
    const SizedBox(height:9),
-   OutlinedButton.icon(onPressed:busy?null:printPdf,icon:const Icon(Icons.print_outlined),label:const Text('Lihat / Cetak PDF')),
+   OutlinedButton.icon(onPressed:busy?null:()=>printPdf(),icon:const Icon(Icons.print_outlined),label:const Text('Lihat / Cetak PDF')),
+   OutlinedButton.icon(onPressed:busy?null:()=>printPdf(download:true),icon:const Icon(Icons.download_outlined),label:const Text('Simpan / Bagikan PDF')),
    const SizedBox(height:26),
   ]));
  }
+}
+
+class LpjRecapPage extends StatefulWidget{
+ final CikokoApi api;
+ const LpjRecapPage({super.key,required this.api});
+ @override State<LpjRecapPage> createState()=>_LpjRecapPageState();
+}
+class _LpjRecapPageState extends State<LpjRecapPage>{
+ final period=TextEditingController();
+ List<Map<String,dynamic>> rows=[];
+ bool loading=true;
+ String? error;
+ @override void initState(){super.initState();final now=DateTime.now();period.text='${now.year}-${now.month.toString().padLeft(2,'0')}';load();}
+ @override void dispose(){period.dispose();super.dispose();}
+ Future<void> load()async{
+  if(!RegExp(r'^20[0-9]{2}-(0[1-9]|1[0-2])$').hasMatch(period.text.trim())){setState(()=>error='Periode harus YYYY-MM.');return;}
+  setState((){loading=true;error=null;rows=[];});
+  try{
+   final data=await widget.api.callWithQuery('civic_recap',{'period':period.text.trim()});
+   if(mounted)setState(()=>rows=(data['items'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList());
+  }catch(e){if(mounted)setState(()=>error=e.toString());}
+  finally{if(mounted)setState(()=>loading=false);}
+ }
+ String money(dynamic n)=>'Rp '+(n??0).toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'),(m)=>'${m[1]}.');
+ @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+  Text('Rekap Keuangan LPJ',style:Theme.of(context).textTheme.titleLarge),
+  const Text('Seluruh wilayah • per jenis LPJ dan RW. Nominal hanya dari laporan selesai dengan data valid. Jenis LPJ tidak dijumlahkan silang untuk mencegah penghitungan ganda.'),
+  const SizedBox(height:12),
+  Row(children:[Expanded(child:TextField(controller:period,enabled:!loading,decoration:const InputDecoration(labelText:'Periode YYYY-MM'))),const SizedBox(width:8),FilledButton(onPressed:loading?null:load,child:const Text('Tampilkan'))]),
+  const SizedBox(height:12),
+  if(loading)const Center(child:CircularProgressIndicator()),
+  if(error!=null)Text(error!,style:const TextStyle(color:Colors.red)),
+  if(!loading&&error==null&&rows.isEmpty)const Text('Belum ada LPJ periode ini.'),
+  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text((lpjLabels[r['kind']]??r['kind'].toString())+' • RW '+r['rw'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+   Text('Total ${r['count']} • Selesai ${r['verified']} • Proses ${r['pending']} • Revisi ${r['returned']}'),
+   const Divider(),
+   Text('Saldo awal: '+money(r['opening'])),Text('Penerimaan: '+money(r['income'])),Text('Pengeluaran: '+money(r['expenses'])),
+   Text('Saldo akhir: '+money(r['closing']),style:const TextStyle(fontWeight:FontWeight.bold)),
+   if(r['invalid_finance']!=0)Text('${r['invalid_finance']} laporan perlu pemeriksaan nominal; tidak dihitung.',style:const TextStyle(color:Colors.orange)),
+  ]))),
+ ]));
 }
