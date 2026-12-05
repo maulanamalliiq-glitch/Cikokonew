@@ -229,7 +229,7 @@ if(in_array($action,[
 }
 
 if(in_array($action,[
- 'civic_catalog','civic_list','civic_submit','civic_edit','civic_detail',
+ 'civic_catalog','civic_list','civic_recap','civic_submit','civic_edit','civic_detail',
  'civic_pin_set','civic_review','civic_pdf',
 ],true)){
  require_once __DIR__.'/rt_rw_service.php';
