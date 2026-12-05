@@ -142,7 +142,7 @@ function cikoko_rt_can_view(array $letter,array $user,string $uid,?array $accoun
     $role=(string)($user['user_role']??'');
     if($role==='admin')return true;
     if(!$account||($account['role']??'')!==$role)return false;
-    if(in_array($role,['admin_kelurahan','asn'],true))return true;
+    if(in_array($role,['admin_kelurahan','asn','lurah'],true))return true;
     if($role==='warga')return (string)$letter['user_id']===$uid;
     if(!$account)return false;
     $rw=cikoko_optional_area($account['rw']??'');
@@ -348,7 +348,7 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
                 $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE rw=? AND id<? ORDER BY id DESC LIMIT 100');
                 $q->execute([$rw,$cursor]);
             }
-        }elseif(in_array($role,['admin','admin_kelurahan','asn'],true)){
+        }elseif(in_array($role,['admin','admin_kelurahan','asn','lurah'],true)){
             $q=$db->prepare('SELECT * FROM mobile_rt_rw_letters WHERE id<? ORDER BY id DESC LIMIT 100');$q->execute([$cursor]);
         }else{
             mobile_error('Tidak berhak melihat surat RT/RW.',403);
