@@ -852,7 +852,24 @@ function accountManager(data){
  form.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Buat akun baru menggunakan identitas dan role ini?'))return;
    submit.disabled=true;try{await request('accounts_create','POST',Object.fromEntries(new FormData(form)));show('Akun berhasil dibuat. Gunakan password awal hanya melalui saluran aman.');form.reset();await openSelected();}catch(err){show(err.message,true);}finally{submit.disabled=false;}});s.append(form);
  const allAccounts=(data.items||[]).filter(x=>x.role!=='admin');const rows=allAccounts.filter(x=>x.role!=='warga');const citizens=allAccounts.filter(x=>x.role==='warga');
- if(citizens.length){const citizen=section('Akun warga terdaftar ('+citizens.length+')');citizen.append(node('p','Akun warga dibaca dari data bersama. Perubahan dan pemulihan akun warga dilakukan melalui prosedur verifikasi khusus; tombol pengelolaan petugas tidak berlaku untuk warga.','ckp-hint'));citizen.append(makeTable(citizens));}
+ if(citizens.length){const citizen=section('Akun warga terdaftar ('+citizens.length+')');citizen.append(node('p','Akun warga dapat diubah menjadi petugas melalui formulir Ubah Role di bawah. Username, password dan riwayat tetap sama.','ckp-hint'));citizen.append(makeTable(citizens));}
+ const rolePanel=section('Ubah Role Akun Warga / Petugas');
+ rolePanel.append(node('p','Pilih akun yang sudah ada. Sesi lama dicabut; menu mengikuti role baru setelah login ulang.','ckp-hint'));
+ const rf=node('form',null,'ckp-form ckp-form-grid');
+ const accountSelect=choose(rf,'Akun yang akan diubah','id',allAccounts.map(a=>[a.id,a.name+' · @'+a.username+' · '+a.role]));
+ const roleSelect=choose(rf,'Role baru','role',Object.entries(data.roles||{}).filter(([k])=>k!=='admin'));
+ const rtInput=field(rf,'RT (sesuai wilayah)','text','rt',{maxlength:'3'});
+ const rwInput=field(rf,'RW (sesuai wilayah)','text','rw',{maxlength:'3'});
+ const coordInput=field(rf,'Koordinator Jumantik (khusus Jumantik)','text','jumantik_coordinator',{maxlength:'120'});
+ const picked=()=>allAccounts.find(a=>String(a.id)===String(accountSelect.value));
+ const sync=()=>{const a=picked();if(!a)return;roleSelect.value=a.role;rtInput.value=a.rt||'';rwInput.value=a.rw||'';coordInput.value=a.jumantik_coordinator||'';};
+ accountSelect.addEventListener('change',sync);sync();
+ const saveRole=node('button','Simpan perubahan role','ckp-btn ckp-btn-primary');saveRole.type='submit';saveRole.disabled=!allAccounts.length;rf.append(saveRole);
+ rf.addEventListener('submit',async e=>{e.preventDefault();const a=picked();if(!a||roleSelect.value===a.role){show('Pilih role baru yang berbeda.',true);return;}
+  const roleNew=roleSelect.value;
+  if(!confirm('Ubah role '+a.name+' dari '+a.role+' menjadi '+roleNew+'? Sesi lama akan dicabut.'))return;
+  saveRole.disabled=true;try{await request('accounts_role_update','POST',{id:a.id,expected_role:a.role,role:roleNew,rt:rtInput.value.trim(),rw:rwInput.value.trim(),jumantik_coordinator:coordInput.value.trim()});await openSelected();show('Role berhasil diubah. Akun dapat login kembali dengan menu baru.');}catch(err){show(err.message,true);}finally{saveRole.disabled=false;}
+ });rolePanel.append(rf);
  const manage=section('Kelola akun petugas yang sudah terdaftar');
  if(!rows.length){manage.append(node('p','Belum ada akun.'));return;}
  const picker=node('select');rows.forEach(item=>{const op=node('option',`${item.name} · @${item.username} · ${item.role} · ${item.active?'Aktif':'Nonaktif'}`);op.value=item.id;picker.append(op);});
