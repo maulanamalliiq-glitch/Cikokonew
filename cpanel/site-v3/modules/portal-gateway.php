@@ -8,7 +8,7 @@ declare(strict_types=1);
 function ck_portal_actions(): array {
     // Method whitelist. A newly added API action is not automatically web-accessible.
     $get = [
-      'me','permissions','history','events','chat','chat_inbox','chat_threads',
+      'me','permissions','foundation_status','history','events','chat','chat_inbox','chat_threads',
       'admin_reports','officer_reports','officer_report_detail','officer_report_photo',
       'officer_waris','territory_monitoring','archives','role_permissions',
       'accounts_list','admin_push_diagnostics','admin_push_accounts',
@@ -102,7 +102,7 @@ function ck_portal_gateway(): never {
     }
     // The mobile API is authoritative, but never expose credential-management
     // or permission administration to a non-Super-Admin website account.
-    if(in_array($action,['accounts_list','accounts_create','accounts_delete','accounts_password_reset',
+    if(in_array($action,['foundation_status','accounts_list','accounts_create','accounts_delete','accounts_password_reset',
       'accounts_status_update','accounts_email_update','role_permissions','admin_push_send','admin_push_accounts'],true)
        && $actor['user_role']!=='admin')ck_portal_fail(403,'Hanya Super Admin.');
     if(in_array($action,['pjlp_sick_list','pjlp_sick_photo','pjlp_sick_review'],true)&&!in_array($actor['user_role'],['admin','admin_kelurahan'],true))ck_portal_fail(403,'Hanya Admin berwenang.');
