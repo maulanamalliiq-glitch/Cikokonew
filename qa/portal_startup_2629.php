@@ -15,6 +15,10 @@ function portal_roles():array{return ['admin'=>'Super Admin','lurah'=>'Lurah'];}
 function v3_display_name():string{return 'Fixture';}
 function v3_page_start(string $title):void{echo '<!doctype html><html><head><title>'.v3_h($title).'</title></head><body>';}
 function v3_page_end():void{echo '</body></html>';}
+function ckj_is_staff(string $role):bool{return false;}
+if($fixtureRole==='lurah'){
+ require $base.'/site-v3/pages/portal-hub.php';exit;
+}
 $GLOBALS['ck_portal_embedded']=true;
 echo '<!doctype html><html><head><title>Admin fixture</title></head><body><main class="admin-workspace"><div id="fixture-wrapper">';
 require $base.'/site-v3/pages/portal-hub.php';
