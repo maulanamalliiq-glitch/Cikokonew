@@ -50,7 +50,22 @@ function mobile_require_auto_id(PDO $db, array $tables):void {
     }
 }
 
-function mobile_body():array { $raw=file_get_contents('php://input');$v=json_decode($raw?:'{}',true);return is_array($v)?$v:[];}
+function mobile_body():array {
+ // JSON writes must never silently fall back to an empty form on malformed input.
+ // Multipart and legacy form endpoints continue using their own $_POST/$_FILES.
+ $type=strtolower(trim(explode(';',(string)($_SERVER['CONTENT_TYPE']??''))[0]));
+ if($type==='multipart/form-data'||$type==='application/x-www-form-urlencoded')return [];
+ $raw=file_get_contents('php://input',false,null,0,33554433);
+ if($raw===false)mobile_error('Isi permintaan tidak dapat dibaca.',400);
+ if(strlen($raw)>33554432)mobile_error('Ukuran permintaan melebihi batas.',413);
+ if($raw==='')return [];
+ $v=json_decode($raw,true);
+ if(json_last_error()!==JSON_ERROR_NONE||!is_array($v)||!str_starts_with(ltrim($raw),'{')){
+  if($type==='application/json'||str_contains($type,'+json'))mobile_error('Format JSON permintaan tidak valid.',422);
+  return [];
+ }
+ return $v;
+}
 function mobile_text($value,int $max=1000):string {$s=trim((string)$value);return function_exists('mb_substr')?mb_substr($s,0,$max):substr($s,0,$max);}
 function mobile_strlen(string $s):int {return function_exists('mb_strlen')?mb_strlen($s):strlen($s);}
 function mobile_auth(bool $required=true):?array {
