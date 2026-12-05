@@ -45,6 +45,16 @@ class ApiError implements Exception {
   ApiError(this.message);
   @override String toString() => cikokoFormalMessage(message);
 }
+/// Reject malformed/ambiguous responses without treating an HTTP 200 error page
+/// as a successful write. GET retains compatibility with legacy JSON maps.
+Map<String,dynamic> cikokoDecodeResponse(List<int> bytes,int status,{required bool write}){
+  final dynamic data=jsonDecode(utf8.decode(bytes));
+  if(data is! Map<String,dynamic>)throw ApiError('Balasan server tidak valid');
+  if(status>=200&&status<300&&write&&data['ok']!=true&&data['ok']!=false){
+    throw ApiError('Server belum mengonfirmasi penyimpanan. Periksa riwayat sebelum mengirim ulang.');
+  }
+  return data;
+}
 class CikokoApi {
   static const root = 'https://datawebs.my.id/mobile-api/index.php';
   final _storage = const FlutterSecureStorage();
@@ -57,15 +67,16 @@ class CikokoApi {
       :(action.startsWith('admin_push_')?root.replaceFirst('index.php','admin_push.php')
       :(action.startsWith('v211_')?root.replaceFirst('index.php','v211.php'):root)));
     final u=Uri.parse('$target?action=$action');
+    final sessionAtStart=token;
     final progressId=body!=null?CikokoRequestProgress.begin():null;
     var successful=false;
     try {
       final headers={'Accept':'application/json','Content-Type':'application/json'};
       if(token!=null)headers['Authorization']='Bearer $token';
       final http.Response r= body==null ? await http.get(u,headers:headers).timeout(const Duration(seconds:25)) : await http.post(u, headers:headers,body:jsonEncode(body)).timeout(const Duration(seconds:40));
-      final d=jsonDecode(utf8.decode(r.bodyBytes));
-      if(d is! Map<String,dynamic>)throw ApiError('Balasan server tidak valid');
-      if(r.statusCode>=400 || d['ok']==false){
+      if(sessionAtStart!=token)throw ApiError('Sesi akun berubah. Muat ulang halaman.');
+      final d=cikokoDecodeResponse(r.bodyBytes,r.statusCode,write:body!=null);
+      if(r.statusCode<200 || r.statusCode>=300 || d['ok']==false){
         final msg='${d['error']??'Layanan belum tersedia.'}';
         final lower=msg.toLowerCase();
         final feature=action.startsWith('chat_v2548_')?'chat':
@@ -87,7 +98,8 @@ class CikokoApi {
       successful=true;
       return d;
     } on SocketException {throw ApiError('Tidak ada koneksi internet');}
-    on TimeoutException {throw ApiError('Waktu koneksi habis');}
+    on TimeoutException {throw ApiError(body==null?'Waktu koneksi habis. Coba muat ulang.':'Waktu koneksi habis. Periksa riwayat sebelum mengirim ulang.');}
+    on http.ClientException {throw ApiError(body==null?'Koneksi ke layanan terputus. Coba muat ulang.':'Koneksi terputus. Periksa riwayat sebelum mengirim ulang.');}
     on FormatException {throw ApiError('Layanan Cikoko sedang mengalami kendala. Silakan mencoba kembali.');}
     finally {if(progressId!=null)CikokoRequestProgress.finish(progressId,success:successful);}
   }
@@ -138,6 +150,7 @@ class CikokoApi {
   }
   Future<Map<String,dynamic>> upload(String action,Map<String,String> fields,
       Map<String,List<String>> files,{void Function(double)? progress}) async {
+    final sessionAtStart=token;
     final req=http.MultipartRequest('POST',Uri.parse(
       "${action.startsWith('chat_v2548_') ? root.replaceFirst('index.php','chat_v2548.php') : (action.startsWith('v211_') ? root.replaceFirst('index.php','v211.php') : root)}?action=$action"));
     req.headers['Accept']='application/json';
@@ -184,10 +197,11 @@ class CikokoApi {
         }));
         await streamed.sink.close();
         final response=await pending;
-        final str=await response.stream.bytesToString();
-        final data=jsonDecode(str);
-        if(data is! Map<String,dynamic> || response.statusCode>=400 || data['ok']!=true){
-          throw ApiError(data is Map? "${data['error']??'Upload gagal'}":'Upload gagal');
+        final str=await response.stream.toBytes().timeout(const Duration(seconds:45));
+        if(sessionAtStart!=token)throw ApiError('Sesi akun berubah. Muat ulang halaman.');
+        final data=cikokoDecodeResponse(str,response.statusCode,write:true);
+        if(response.statusCode<200 || response.statusCode>=300 || data['ok']!=true){
+          throw ApiError("${data['error']??'Upload gagal'}");
         }
         uploadSuccess=true;
         progress?.call(1);
@@ -195,7 +209,10 @@ class CikokoApi {
       }finally{
         client.close();
       }
-    }finally{
+    } on TimeoutException {throw ApiError('Unggah melewati batas waktu. Periksa riwayat sebelum mengirim ulang.');}
+    on http.ClientException {throw ApiError('Koneksi unggah terputus. Periksa riwayat sebelum mengirim ulang.');}
+    on FormatException {throw ApiError('Respons unggah tidak valid. Periksa riwayat sebelum mengirim ulang.');}
+    finally{
       CikokoRequestProgress.finish(progressId,success:uploadSuccess);
       for(final file in temp){
         try{if(await file.exists())await file.delete();}catch(_){}
