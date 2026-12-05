@@ -18,13 +18,13 @@ function mobile_emit(string $category,string $title,string $message,string $audi
 }
 function ck(bool $ok,string $label):void{if(!$ok)throw new RuntimeException($label);}
 $accounts=[];$pw=password_hash('fixture-password',PASSWORD_DEFAULT);
-foreach([['rt1','rt','01','01'],['rt2','rt','02','01'],['rt3','rt','01','02'],['rw1','rw','','01'],['rw2','rw','','02'],['brt1','bendahara_rt','01','01'],['brt2','bendahara_rt','02','01'],['brw1','bendahara_rw','','01'],['brw2','bendahara_rw','','02'],['office','admin_kelurahan','',''],['asn1','asn','',''],['citizen','warga','01','01'],['citizen2','warga','02','01'],['lmk1','lmk','','01'],['disabled','asn','','']] as [$id,$role,$rt,$rw]){
+foreach([['rt1','rt','01','01'],['rt2','rt','02','01'],['rt3','rt','01','02'],['rw1','rw','','01'],['rw2','rw','','02'],['brt1','bendahara_rt','01','01'],['brt2','bendahara_rt','02','01'],['brw1','bendahara_rw','','01'],['brw2','bendahara_rw','','02'],['office','admin_kelurahan','',''],['lurah1','lurah','',''],['asn1','asn','',''],['citizen','warga','01','01'],['citizen2','warga','02','01'],['lmk1','lmk','','01'],['disabled','asn','','']] as [$id,$role,$rt,$rw]){
  $accounts[]=['id'=>$id,'role'=>$role,'rt'=>$rt,'rw'=>$rw,'name'=>'Fixture '.$id,'active'=>$id!=='disabled','password_hash'=>$pw];
 }
 function role2628(string $id):string{if($id==='admin')return 'admin';foreach($GLOBALS['accounts'] as $a)if($a['id']===$id)return $a['role'];throw new RuntimeException('Unknown fixture');}
 function call2628(string $uid,string $action,array $body=[],array $get=[],?string $forcedRole=null):array{
  $GLOBALS['body']=$body;$_GET=$get;$auth=['user_id'=>$uid,'user_role'=>$forcedRole??role2628($uid)];
- $method=in_array($action,['civic_catalog','civic_list','civic_detail','civic_pdf','rt_rw_list','rt_rw_detail','rt_rw_pdf','rt_rw_signer_status'],true)?'GET':'POST';
+ $method=in_array($action,['civic_catalog','civic_list','civic_recap','civic_detail','civic_pdf','rt_rw_list','rt_rw_detail','rt_rw_pdf','rt_rw_signer_status'],true)?'GET':'POST';
  try{if(str_starts_with($action,'civic_'))cikoko_civic_dispatch($action,$method,$GLOBALS['db'],$auth,$uid);else cikoko_rt_dispatch($action,$method,$GLOBALS['db'],$auth,$uid);}
  catch(ApiResult2628 $r){return $r->data;}
  finally{if($GLOBALS['db']->inTransaction())$GLOBALS['db']->rollBack();}
@@ -60,7 +60,7 @@ foreach(['rt2','rt3','rw2','brt2','brw2','citizen','disabled'] as $u)deny2628(fn
 deny2628(fn()=>call2628('brt1','civic_submit',$submit),[409]);
 deny2628(fn()=>call2628('citizen','civic_submit',$submit),[403]);
 deny2628(fn()=>call2628('brt1','civic_submit',array_replace($submit,['period'=>'2031-02','fields'=>['opening'=>1,'income'=>1,'entries'=>[['activity'=>'Excess','amount'=>3]]]])),[422]);
-foreach(['rt1','brt1','rw1','brw1','office','asn1','lmk1'] as $u)call2628($u,'civic_pin_set',['current_password'=>'fixture-password','pin'=>'654321']);
+foreach(['rt1','brt1','rw1','brw1','office','asn1','lmk1','lurah1'] as $u)call2628($u,'civic_pin_set',['current_password'=>'fixture-password','pin'=>'654321']);
 $approve=fn(string $u,int $i,string $version,string $pin='654321')=>call2628($u,'civic_review',['id'=>$i,'version'=>$version,'decision'=>'approve','pin'=>$pin]);
 deny2628(fn()=>$approve('office',$id,$d['version']),[403]);
 deny2628(fn()=>$approve('rt1',$id,$d['version'],'111111'),[403]);
@@ -90,6 +90,42 @@ $d=$detail('brw1',$rwDoc);
 ck(call2628('brw1','civic_edit',['kind'=>'lpj_rw','period'=>'2031-01','id'=>$rwDoc,'version'=>$d['version'],'fields'=>$fields])['status']==='menunggu_ketua','Treasurer edit and resubmit returned LPJ');
 ck(count(call2628('rw1','civic_list')['items'])===2&&count(call2628('rt1','civic_list')['items'])===1,'Scoped list');
 ck((int)$db->query("SELECT COUNT(*) FROM mobile_events WHERE category='lpj_rt' AND recipient='asn1'")->fetchColumn()===1,'Office personal notice');
+// Lurah: full read, final verification only, no edit, separate monthly recap.
+ck($detail('lurah1',$id)['status']==='selesai','Lurah reads finalized RT');
+$d=$detail('lurah1',$rwDoc);ck($d['can_edit']===false&&$d['can_review']===false,'Lurah cannot edit or skip chair');
+deny2628(fn()=>$approve('lurah1',$rwDoc,$d['version']),[403]);
+deny2628(fn()=>call2628('lurah1','civic_submit',$submit),[403]);
+deny2628(fn()=>call2628('lurah1','civic_edit',array_replace($submit,['id'=>$rwDoc,'version'=>$d['version']])),[403]);
+$approve('rw1',$rwDoc,$detail('rw1',$rwDoc)['version']);
+$approve('brw1',$rwDoc,$detail('brw1',$rwDoc)['version']);
+$d=$detail('lurah1',$rwDoc);
+ck($d['can_review']===true,'Lurah gets final RT/RW verification');
+deny2628(fn()=>$approve('lurah1',$rwDoc,$d['version'],'111111'),[403]);
+ck($approve('lurah1',$rwDoc,$d['version'])['status']==='selesai','Lurah final RW verification');
+deny2628(fn()=>$approve('office',$rwDoc,$d['version']),[403,409]);
+$lmk=call2628('lmk1','civic_submit',array_replace($submit,['kind'=>'lpj_lmk_a']))['id'];
+$lmk2=call2628('lmk1','civic_submit',array_replace($submit,['kind'=>'lpj_lmk_b']))['id'];
+$d=$detail('lurah1',$lmk);
+ck($d['can_review']===false,'Lurah cannot skip LMK');
+deny2628(fn()=>$approve('lurah1',$lmk,$d['version']),[403]);
+ck($approve('lmk1',$lmk,$detail('lmk1',$lmk)['version'])['status']==='menunggu_kelurahan','New LMK goes to Lurah');
+$d=$detail('lurah1',$lmk);
+ck($d['can_review']===true,'LMK Lurah verification');
+deny2628(fn()=>$detail('asn1',$lmk),[404]);
+ck(call2628('lurah1','civic_review',['id'=>$lmk,'version'=>$d['version'],'decision'=>'return','notes'=>'Fixture LMK correction'])['status']==='dikembalikan','Lurah can return LMK');
+$d=$detail('lmk1',$lmk);
+ck($d['can_edit']===true,'LMK can revise returned report');
+ck(call2628('lmk1','civic_edit',array_replace($submit,['kind'=>'lpj_lmk_a','id'=>$lmk,'version'=>$d['version']]))['status']==='menunggu_lmk','LMK correction resets stage');
+$approve('lmk1',$lmk,$detail('lmk1',$lmk)['version']);
+ck($approve('lurah1',$lmk,$detail('lurah1',$lmk)['version'])['status']==='selesai','Lurah final LMK');
+ck(count(call2628('lurah1','civic_list')['items'])===4,'Lurah sees all four LPJ kinds');
+ck((int)$db->query("SELECT COUNT(*) FROM mobile_events WHERE category='lpj_rw' AND recipient='lurah1'")->fetchColumn()===2,'Lurah notified at final stage only');
+$recap=call2628('lurah1','civic_recap',[],['period'=>'2031-01']);
+$groups=array_column($recap['items'],null,'kind');
+ck(count($groups)===4&&$groups['lpj_rt']['closing']===450&&$groups['lpj_rw']['closing']===350&&$groups['lpj_lmk_a']['verified']===1&&$groups['lpj_lmk_b']['pending']===1&&$groups['lpj_lmk_b']['income']===0,'Recap includes only valid final finances separately by kind and RW');
+deny2628(fn()=>call2628('rt1','civic_recap',[],['period'=>'2031-01']),[403]);
+deny2628(fn()=>call2628('lurah1','civic_recap',[],['period'=>'2031-13']),[422]);
+ck(call2628('lurah1','civic_recap',[],['period'=>'2031-02'])['items']===[],'Recap period filter');
 $directory=__DIR__.'/../cpanel/mobile-api/private';if(!is_dir($directory))mkdir($directory,0750,true);
 $files=['fixture2628-rt-sign.jpg','fixture2628-rt-stamp.jpg','fixture2628-rw-sign.jpg','fixture2628-rw-stamp.jpg'];
 foreach($files as $file){$im=imagecreatetruecolor(150,150);imagefill($im,0,0,imagecolorallocate($im,250,250,250));imagejpeg($im,$directory.'/'.$file);imagedestroy($im);}
@@ -102,10 +138,12 @@ $letter=call2628('citizen','rt_rw_submit',['form'=>$form,'rt'=>'99','rw'=>'99'])
 $letterDetail=fn(string $u,int $i)=>call2628($u,'rt_rw_detail',[],['id'=>$i])['item'];
 $rtDecide=fn(string $u,int $i)=>call2628($u,'rt_rw_decide',['id'=>$i,'decision'=>'approve','current_password'=>'fixture-password']);
 ck($letterDetail('rt1',$letter)['rt']==='01','Letter uses trusted profile area');
-foreach(['admin','office','asn1','rw1','citizen'] as $u)ck($letterDetail($u,$letter)['id']===$letter,'Authorized letter monitor '.$u);
+foreach(['admin','office','asn1','lurah1','rw1','citizen'] as $u)ck($letterDetail($u,$letter)['id']===$letter,'Authorized letter monitor '.$u);
 foreach(['citizen2','rt2','rw2','brt1','brw1'] as $u)deny2628(fn()=>$letterDetail($u,$letter));
-foreach(['admin','office','asn1','brt1','rw1','rt2'] as $u)deny2628(fn()=>$rtDecide($u,$letter));
+foreach(['admin','office','asn1','lurah1','brt1','rw1','rt2'] as $u)deny2628(fn()=>$rtDecide($u,$letter));
 ck($rtDecide('rt1',$letter)['status']==='menunggu_rw','RT approval');
+deny2628(fn()=>$rtDecide('lurah1',$letter));
+ck(count(call2628('lurah1','rt_rw_list')['items'])>=1,'Lurah monitors letters');
 deny2628(fn()=>$rtDecide('rt1',$letter));
 ck($rtDecide('rw1',$letter)['status']==='terverifikasi','RW only final approval');
 ck($letterDetail('citizen',$letter)['pdf_ready']===true,'Both signature snapshots preserved');
@@ -115,7 +153,7 @@ if($legacy){
  ck($rtDecide('rw1',2)['status']==='terverifikasi','Legacy pending letter can finish');
  ck($letterDetail('citizen',1)['pdf_ready']===false,'Legacy final archive never silently fabricated');
 }
-foreach([['asn1','civic_pdf',$id],['citizen','rt_rw_pdf',$letter]] as [$u,$action,$num]){
+foreach([['asn1','civic_pdf',$id],['lurah1','civic_pdf',$lmk],['lurah1','rt_rw_pdf',$letter],['citizen','rt_rw_pdf',$letter]] as [$u,$action,$num]){
  $command=escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' pdf '.escapeshellarg($u).' '.escapeshellarg($action).' '.(int)$num;
  $pdf=shell_exec($command);ck(is_string($pdf)&&str_starts_with($pdf,'%PDF-')&&str_contains($pdf,'%%EOF'),'Actual PDF generation '.$action);
 }
