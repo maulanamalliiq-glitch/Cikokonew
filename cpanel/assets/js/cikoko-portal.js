@@ -1073,9 +1073,32 @@ function civicEditor(doc=null){
   btn.disabled=true;try{await request(doc?'civic_edit':'civic_submit','POST',{kind:doc?.kind||v.kind||kinds[role],period:v.period,fields,...(doc?{id:doc.id,version:doc.version}:{})});show('LPJ berhasil disimpan.');await openSelected();}catch(err){show(err.message,true);}finally{btn.disabled=false;}
  });panel.append(f);if(doc)panel.scrollIntoView({behavior:'smooth'});
 }
+function civicRecap(data){
+ clear(workspace);lastResponse=data;exportRows=Array.isArray(data.items)?data.items:[];exportButton.hidden=!exportRows.length;
+ const s=section('Rekap Keuangan LPJ Seluruh Wilayah');
+ s.append(node('p','Nominal hanya dari LPJ selesai dengan data keuangan valid. Per jenis dan RW, tanpa penjumlahan silang RT/RW/LMK untuk menghindari hitung ganda.','ckp-hint'));
+ const f=node('form',null,'ckp-form ckp-form-grid');
+ const period=field(f,'Periode laporan','month','period',{required:'',value:data.period||safeDate().slice(0,7)});
+ const btn=node('button','Tampilkan rekap','ckp-btn ckp-btn-primary');btn.type='submit';f.append(btn);s.append(f);
+ const money=v=>'Rp '+Number(v||0).toLocaleString('id-ID');
+ const labels={lpj_rt:'LPJ RT',lpj_rw:'LPJ RW',lpj_lmk_a:'LPJ LMK Modul A',lpj_lmk_b:'LPJ LMK Modul B'};
+ if(!exportRows.length)s.append(node('p','Belum ada LPJ periode ini.','ckp-hint'));
+ for(const r of exportRows){
+  const group=section((labels[r.kind]||r.kind)+' · RW '+r.rw);
+  group.append(node('p','Total '+r.count+' · Selesai '+r.verified+' · Proses '+r.pending+' · Revisi '+r.returned));
+  const metrics=node('div',null,'ckp-metrics');
+  for(const [k,label] of [['opening','Saldo awal'],['income','Penerimaan'],['expenses','Pengeluaran'],['closing','Saldo akhir']]){
+   const box=node('div',null,'ckp-metric');box.append(node('small',label),node('b',money(r[k])));metrics.append(box);
+  }group.append(metrics);
+  if(r.invalid_finance)group.append(node('p',r.invalid_finance+' laporan perlu pemeriksaan nominal dan tidak dihitung.','ckp-hint'));
+ }
+ f.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;const generation=loadGeneration;
+  try{const result=await request('civic_recap','GET',null,{period:period.value});if(generation===loadGeneration&&selected?.dataset.module==='lpj-recap')civicRecap(result);}catch(err){show(err.message,true);}finally{btn.disabled=false;}
+ });
+}
 function civicForm(rows){
  civicEditor();
- if(['rt','rw','bendahara_rt','bendahara_rw','lmk','admin_kelurahan','asn'].includes(role)){
+ if(['rt','rw','bendahara_rt','bendahara_rw','lmk','admin_kelurahan','asn','lurah'].includes(role)){
   const s=section('PIN persetujuan LPJ');const f=node('form',null,'ckp-form');
   field(f,'Password akun','password','current_password',{required:''});
   field(f,'PIN baru (6 angka)','password','pin',{required:'',minlength:'6',maxlength:'6',pattern:'[0-9]{6}'});
@@ -1145,8 +1168,8 @@ async function unifiedReviewCenter(){
  if(['admin','admin_kelurahan','asn','lurah'].includes(role)){
   add('pjlp','pjlp_list');add('pppkLeave','pppk_staff_leave_admin');
  }
- if(['admin','admin_kelurahan','asn','rt','rw','lmk','bendahara_rt','bendahara_rw'].includes(role))add('civic','civic_list');
- if(office||['asn','rt','rw'].includes(role))add('letters','rt_rw_list');
+ if(['admin','admin_kelurahan','asn','lurah','rt','rw','lmk','bendahara_rt','bendahara_rw'].includes(role))add('civic','civic_list');
+ if(office||['asn','lurah','rt','rw'].includes(role))add('letters','rt_rw_list');
  if(permissions['waris:view']===true)add('waris','officer_waris');
  // API enforces role, area, approval stage and credentials for every operation.
  const results=await Promise.all(dataSources.map(async spec=>{
@@ -1361,7 +1384,7 @@ async function openSelected(){if(!selected)return;const generation=++loadGenerat
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
  try{const params={};if(['pjlp_self_dashboard','pjlp_monitor_dashboard','pppk_staff_attendance_me'].includes(action))params.month=safeDate();
    const data=await request(action,'GET',null,params);if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;if(selected.dataset.module==='account-admin')accountManager(data);
-   else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else showData(data);
+   else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else if(selected.dataset.module==='lpj-recap')civicRecap(data);else showData(data);
    root.querySelector('#ckp-api-status').textContent='Izin berhasil dimuat';
  }catch(err){if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));root.querySelector('#ckp-api-status').textContent='Perlu pemeriksaan';}
 }
