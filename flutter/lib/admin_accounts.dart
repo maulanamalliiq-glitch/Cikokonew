@@ -160,6 +160,37 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     }
   }
 
+  Future<void> changeRole(Map<String,dynamic> account) async {
+    if(busy||widget.bendaharaOnly)return;
+    final choices={'warga':'Warga',...roles};
+    final old=(account['role']??'').toString();
+    String? next=choices.containsKey(old)?old:null;
+    String rtValue=(account['rt']??'').toString(),rwValue=(account['rw']??'').toString(),coord=(account['jumantik_coordinator']??'').toString();
+    final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,change)=>AlertDialog(
+      title:Text('Ubah Role: '+(account['name']??'').toString()),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Role saat ini: '+(choices[old]??old)),
+        const SizedBox(height:12),
+        DropdownButtonFormField<String>(initialValue:next,isExpanded:true,decoration:decoration('Role baru'),items:choices.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:(v)=>change(()=>next=v)),
+        const SizedBox(height:12),
+        TextFormField(initialValue:rtValue,decoration:decoration('RT'),keyboardType:TextInputType.number,onChanged:(v)=>rtValue=v),
+        const SizedBox(height:8),
+        TextFormField(initialValue:rwValue,decoration:decoration('RW'),keyboardType:TextInputType.number,onChanged:(v)=>rwValue=v),
+        if(['jumantik_rt','jumantik_rw'].contains(next))TextFormField(initialValue:coord,decoration:decoration('Koordinator Jumantik'),onChanged:(v)=>coord=v),
+        const SizedBox(height:12),
+        const Text('Username, password dan riwayat dipertahankan. Sesi lama dicabut; masuk kembali untuk menampilkan menu baru.'),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Batal')),FilledButton(onPressed:next==null||next==old?null:()=>Navigator.pop(dialog,true),child:const Text('Simpan Role'))],
+    )));
+    if(confirmed!=true||next==null||!mounted)return;
+    setState(()=>busy=true);
+    try{
+      await widget.api.call('accounts_role_update',body:{'id':account['id'],'expected_role':old,'role':next,'rt':rtValue.trim(),'rw':rwValue.trim(),'jumantik_coordinator':coord.trim()});
+      if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Role berhasil diubah. Login ulang dengan akun yang sama.')));await load();}
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gagal mengubah role: ${cikokoFormalMessage(e)}')));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+
   Future<void> changeStatus(Map<String,dynamic> account) async {
     final active=account['active']==true;
     final confirm=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
@@ -469,21 +500,23 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                 tooltip:'Kelola status akun',
                 icon:const Icon(Icons.more_vert),
                 onSelected:(value){
+                  if(value=='role')changeRole(account);
                   if(value=='status')changeStatus(account);
                   if(value=='delete')deleteAccount(account);
                   if(value=='area')editJumantikArea(account);
                 },
                 itemBuilder:(_)=>[
-                  PopupMenuItem(value:'status',child:Text(account['active']==true?'Nonaktifkan Akun':'Aktifkan Akun')),
-                  const PopupMenuItem(value:'delete',child:Text('Hapus Permanen',style:TextStyle(color:Colors.red))),
+                  if(!widget.bendaharaOnly)const PopupMenuItem(value:'role',child:Text('Ubah Role')),
+                  if(account['role']!='warga')PopupMenuItem(value:'status',child:Text(account['active']==true?'Nonaktifkan Akun':'Aktifkan Akun')),
+                  if(account['role']!='warga')const PopupMenuItem(value:'delete',child:Text('Hapus Permanen',style:TextStyle(color:Colors.red))),
                   if (account['role']=='jumantik_rt'||account['role']=='jumantik_rw')
                     const PopupMenuItem(value:'area',child:Text('Atur RT/RW dan Koordinator')),
                 ],
               ),
               IconButton(tooltip:'Reset password pegawai',icon:const Icon(Icons.lock_reset_outlined),
-                onPressed:()=>resetPassword(account)),
+                onPressed:account['role']=='warga'?null:()=>resetPassword(account)),
               IconButton(tooltip:'Atur email untuk OTP',icon:const Icon(Icons.alternate_email),
-                onPressed:()=>updateEmail(account)),
+                onPressed:account['role']=='warga'?null:()=>updateEmail(account)),
               Text(account['active'] == true ? 'Aktif' : 'Nonaktif',
                 style: const TextStyle(fontSize: 11)),
             ]),
