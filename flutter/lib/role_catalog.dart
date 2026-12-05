@@ -34,6 +34,7 @@ const roleFeatures = <String,RoleFeature>{
   'jumantik_mandiri_review': RoleFeature('Verifikasi Jumantik Mandiri','Verifikasi dan publikasi laporan mandiri warga','Verifikasi Jumantik Mandiri',capability:'role:manage'),
   'jumantik_review': RoleFeature('Verifikasi Jumantik','Periksa foto, lokasi dan terbitkan laporan Jumantik','Verifikasi Jumantik',capability:'role:manage'),
   'kegiatan': RoleFeature('Laporan Kegiatan','Kirim laporan dan foto kegiatan','Laporan Kegiatan',capability:'report:kegiatan'),
+  'lpj_recap': RoleFeature('Rekap Keuangan LPJ','Rekap bulanan seluruh wilayah','Rekap Keuangan LPJ'),
   'lpj_rt': RoleFeature('Laporan LPJ RT','Keuangan, persetujuan Ketua dan Bendahara RT','Laporan LPJ RT'),
   'lpj_rw': RoleFeature('Laporan LPJ RW','Keuangan, persetujuan Ketua dan Bendahara RW','Laporan LPJ RW'),
   'lpj_lmk': RoleFeature('Laporan LPJ LMK','Dua pilihan: LPJ LMK Modul A dan Modul B','Laporan LPJ LMK'),
@@ -87,7 +88,7 @@ const roleFeatures = <String,RoleFeature>{
 const roleMenus = <String,List<String>>{
  'admin':['jumantik_mandiri_review','jumantik_review','pppk_leave_admin','reviews_manage','pjlp_2557','performance_pppk','leave_admin','push_manage','pages_manage','bendahara_manage','accounts_manage','services_manage','lpj_rt','lpj_rw','wilayah_ketua','surat_wilayah','verify_waris','verify_kegiatan','chat_admin','news_add','announce_add','archive_add','archive_list','role_manage','news','announcements','gallery','services','bank_sampah'],
  'admin_kelurahan':['pppk_leave_admin','reviews_manage','performance_pppk','leave_admin','leave_approval','push_manage','pages_manage','lpj_rt','lpj_rw','surat_wilayah','verify','archive_add','archive_list','news_add','announce_add','chat_admin','news','announcements','services','bank_sampah'],
- 'lurah':['pppk_leave_admin','leave_approval','verify','archive_list','approval','monitor','protap','performance','news','announcements','bank_sampah'],
+ 'lurah':['lpj_recap','lpj_rt','lpj_rw','lpj_lmk','surat_wilayah','pppk_leave_admin','leave_approval','verify','archive_list','approval','monitor','protap','performance','news','announcements','bank_sampah'],
  'asn':['staff_asn_guide','lpj_rt','lpj_rw','surat_wilayah','pppk_leave_admin','pjlp_2557','leave_approval','verify','archive_list','monitor','kegiatan','news','announcements','bank_sampah'],
  'pppk':['pppk_attendance','performance_pppk','pppk_leave','kegiatan','history','news','bank_sampah'],
  'pjlp':['attendance_staff','performance_pjlp','leave_pjlp','kegiatan','protap','history','bank_sampah'],
