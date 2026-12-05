@@ -333,7 +333,10 @@ class _HomeState extends State<HomePage> {
             notificationChatOwner=null;
           }
         });
-      } catch (_) {
+      } catch (e) {
+        if(e is ApiError&&(e.statusCode==401||e.statusCode==403)){
+          if(mounted){notify(context,'Sesi akun berubah. Masuk kembali untuk memuat menu baru.');await api.logout();if(mounted)widget.onLogout();}return;
+        }
         if(mounted)setState((){
           capabilities={};
           permissionsOk=false;
