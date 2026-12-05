@@ -18,7 +18,7 @@ function ck_portal_actions(): array {
       'pppk_list','pppk_detail','pppk_photo',
       'pppk_staff_attendance_me','pppk_staff_leave_me','pppk_staff_leave_admin',
       'rt_rw_list','rt_rw_detail','rt_rw_officers','rt_rw_signer_status','rt_rw_pdf',
-      'civic_catalog','civic_list','civic_detail','civic_pdf',
+      'civic_catalog','civic_list','civic_recap','civic_detail','civic_pdf',
       'boarding_list','document_detail','waris_attachment','waris_witness_capabilities',
       'v211_ppsu_list','v211_ppsu_detail','v211_ppsu_photo',
       'review_admin','dynamic_modules','integrated_services','content','boarding_public',
