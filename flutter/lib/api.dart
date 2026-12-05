@@ -42,7 +42,8 @@ class CikokoRequestProgress {
 }
 class ApiError implements Exception {
   final String message;
-  ApiError(this.message);
+  final int? statusCode;
+  ApiError(this.message,{this.statusCode});
   @override String toString() => cikokoFormalMessage(message);
 }
 /// Reject malformed/ambiguous responses without treating an HTTP 200 error page
@@ -60,7 +61,7 @@ class CikokoApi {
   final _storage = const FlutterSecureStorage();
   String? token;
   Map<String,dynamic>? profile;
-  Future<void> restore() async { token = await _storage.read(key:'cikoko_token'); if(token!=null) {try {profile = (await call('me'))['user'] as Map<String,dynamic>?;}catch(_) {/* Saat server sementara tidak tersedia, jangan hapus sesi tersimpan. */}} }
+  Future<void> restore() async { token = await _storage.read(key:'cikoko_token'); if(token!=null) {try {profile = (await call('me'))['user'] as Map<String,dynamic>?;}on ApiError catch(e){if(e.statusCode==401||e.statusCode==403){token=null;profile=null;await _storage.delete(key:'cikoko_token');}}catch(_) {/* Gangguan sementara tidak mencabut sesi. */}} }
   Future<Map<String,dynamic>> call(String action, {Map<String,dynamic>? body, bool authorized = false}) async {
     final target=action.startsWith('google_')?root.replaceFirst('index.php','google_login_2608.php'):
       (action.startsWith('chat_v2548_')?root.replaceFirst('index.php','chat_v2548.php')
@@ -93,7 +94,7 @@ class CikokoApi {
         }
         throw ApiError(RegExp(r'SQLSTATE|database|INSERT INTO|PDO|Fatal error',
           caseSensitive:false).hasMatch(msg)
-          ?'Layanan Cikoko sedang mengalami kendala. Silakan mencoba kembali.':msg);
+          ?'Layanan Cikoko sedang mengalami kendala. Silakan mencoba kembali.':msg,statusCode:r.statusCode);
        }
       successful=true;
       return d;
