@@ -179,8 +179,48 @@ if(!$ckPortalEmbedded)v3_page_start('Dashboard Terpadu');
 </script>
 <?php endif; ?>
 <?php
-// Load the portal asset in both standalone and embedded admin rendering.
-// The JavaScript loader is idempotent if admin.php already loaded it.
-v3_local_script('assets/js/cikoko-portal.js');
-if(!$ckPortalEmbedded)v3_page_end();
+// Embed the actual asset URL explicitly: some deployed admin wrappers
+// suppress v3_local_script in embedded/fragment rendering. Content hash also
+// invalidates any old browser/CDN copy. No user data in the script.
+$ckPortalJs=dirname(__DIR__,2).'/assets/js/cikoko-portal.js';
+$ckPortalHash=is_file($ckPortalJs)?hash_file('sha256',$ckPortalJs):false;
+$ckPortalSrc=v3_path('assets/js/cikoko-portal.js?v=2629-hotfix-'.substr((string)$ckPortalHash,0,16));
 ?>
+<?php if(!$ckPortalHash):?>
+<div role="alert" class="notice notice-error">File JavaScript portal tidak ditemukan di assets/js/cikoko-portal.js. Hubungi Admin.</div>
+<?php else:?>
+<script>
+(()=>{
+ const roots=document.querySelectorAll('.ckp-shell'),root=roots[roots.length-1];
+ if(!root)return;
+ const src=<?=json_encode($ckPortalSrc,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ function failed(){
+  if(!root.isConnected||root.dataset.ckpState)return;
+  const status=root.querySelector('#ckp-api-status'),count=root.querySelector('#ckp-modules-count'),workspace=root.querySelector('#ckp-workspace');
+  if(status)status.textContent='Skrip belum berjalan';
+  if(count)count.textContent='—';
+  if(workspace){
+   workspace.replaceChildren();
+   const p=document.createElement('p');p.textContent='Skrip portal belum berhasil dimuat. Data tidak diubah.';
+   const a=document.createElement('a');a.href=window.location.href;a.textContent='Muat ulang halaman penuh';a.className='button button-outline';
+   workspace.append(p,a);
+  }
+ }
+ // This also works when an older wrapper already loaded the portal.
+ if(typeof window.__ckPortalBoot2629==='function')window.__ckPortalBoot2629();
+ else {
+   const script=document.createElement('script');script.src=src;
+   script.addEventListener('load',()=>{if(typeof window.__ckPortalBoot2629==='function')window.__ckPortalBoot2629();else failed();});
+   script.addEventListener('error',failed);
+   document.head.append(script);
+ }
+ setTimeout(failed,12000);
+})();
+</script>
+<!-- Explicit external fallback for full-page render, even if a wrapper does
+     not execute the inline initialization script. The loader is idempotent. -->
+<script src="<?=v3_h($ckPortalSrc)?>" defer></script>
+<?php endif;?>
+<noscript><p role="alert">Aktifkan JavaScript untuk memuat menu dan hak akses akun.</p></noscript>
+<?php if(!$ckPortalEmbedded)v3_page_end();?>
+
