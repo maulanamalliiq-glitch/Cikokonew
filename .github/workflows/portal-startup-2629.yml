@@ -1,0 +1,55 @@
+name: Portal 2629 - embedded admin startup hotfix
+on:
+  push:
+    branches: [fix/portal-startup-2629]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portal-startup-2629
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Syntax and actual embedded PHP render
+        run: |
+          set -euo pipefail
+          php -l cpanel/site-v3/pages/portal-hub.php
+          node --check cpanel/assets/js/cikoko-portal.js
+          mkdir -p /tmp/ck-portal-render/site-v3/{pages,modules} /tmp/ck-portal-render/assets/js
+          cp cpanel/site-v3/pages/portal-hub.php /tmp/ck-portal-render/site-v3/pages/
+          cp cpanel/site-v3/modules/portal-gateway.php /tmp/ck-portal-render/site-v3/modules/
+          printf '<?php\n' > /tmp/ck-portal-render/site-v3/modules/jumantik-core.php
+          cp cpanel/assets/js/cikoko-portal.js /tmp/ck-portal-render/assets/js/
+          php qa/portal_startup_2629.php /tmp/ck-portal-render > /tmp/ck-portal-render/embedded.html
+      - name: Browser startup regression
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ck-browser
+          cd /tmp/ck-browser
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium webkit --with-deps
+          cp "$GITHUB_WORKSPACE/qa/portal_startup_2629.cjs" "$GITHUB_WORKSPACE/qa/foundation_portal_2629.cjs" .
+          export CK_PORTAL_JS="$GITHUB_WORKSPACE/cpanel/assets/js/cikoko-portal.js"
+          export CK_PORTAL_HTML=/tmp/ck-portal-render/embedded.html
+          node portal_startup_2629.cjs
+          node foundation_portal_2629.cjs
+      - name: Package only two website files
+        run: |
+          mkdir -p patch/assets/js patch/site-v3/pages
+          cp cpanel/assets/js/cikoko-portal.js patch/assets/js/
+          cp cpanel/site-v3/pages/portal-hub.php patch/site-v3/pages/
+          printf 'Backup kedua file. Ekstrak isi ZIP ke public_html. Buka ulang admin?section=laporan dengan Ctrl+F5. Jika masih gagal, lihat pesan koneksi atau skrip dan Network/Console. Tidak perlu update aplikasi, database, atau mobile-api.\n' > patch/PETUNJUK.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2629-FIX-PORTAL-CPANEL
+          path: patch/
+          if-no-files-found: error
+          retention-days: 30
