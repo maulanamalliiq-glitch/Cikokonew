@@ -259,7 +259,7 @@ if($action==='me'){
 }
 // Manajemen akun: hak eksklusif Admin Utama. Penghapusan akun tidak
 // menghapus laporan/arsip historis yang diperlukan untuk audit.
-if(in_array($action,['accounts_list','accounts_create','accounts_delete','accounts_email_update','accounts_password_reset','accounts_status_update','accounts_jumantik_area_update'],true)){
+if(in_array($action,['accounts_role_update','accounts_list','accounts_create','accounts_delete','accounts_email_update','accounts_password_reset','accounts_status_update','accounts_jumantik_area_update'],true)){
  if((string)$u['user_role']!=='admin')mobile_error('Hanya Admin Utama yang dapat mengelola akun petugas.',403);
  if($action==='accounts_list'&&$method==='GET'){
   $items=[];
@@ -276,6 +276,10 @@ if(in_array($action,['accounts_list','accounts_create','accounts_delete','accoun
  }
  if($method!=='POST')mobile_error('Metode tidak diizinkan.',405);
  $b=mobile_body();
+ if($action==='accounts_role_update'){
+  require_once __DIR__.'/account_role_2630.php';
+  ck2630_role_dispatch($db,$b,$u);
+ }
  if($action==='accounts_status_update'){
   $id=mobile_text($b['id']??'',80);$active=$b['active']??null;
   if($id===''||!is_bool($active))mobile_error('ID dan status aktif wajib diisi.',422);
