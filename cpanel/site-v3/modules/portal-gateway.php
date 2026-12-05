@@ -25,7 +25,7 @@ function ck_portal_actions(): array {
       'chat_diagnostics'
     ];
     $post = [
-      'accounts_create','accounts_status_update','accounts_password_reset','accounts_email_update',
+      'accounts_role_update','accounts_create','accounts_status_update','accounts_password_reset','accounts_email_update',
       'accounts_delete','role_permissions','profile_update','content_create','archive_create',
       'report','status','officer_report_decide','event_read','event_read_all',
       'chat_send','chat_reply','chat_presence','admin_push_send',
@@ -102,7 +102,7 @@ function ck_portal_gateway(): never {
     }
     // The mobile API is authoritative, but never expose credential-management
     // or permission administration to a non-Super-Admin website account.
-    if(in_array($action,['foundation_status','accounts_list','accounts_create','accounts_delete','accounts_password_reset',
+    if(in_array($action,['foundation_status','accounts_role_update','accounts_list','accounts_create','accounts_delete','accounts_password_reset',
       'accounts_status_update','accounts_email_update','role_permissions','admin_push_send','admin_push_accounts'],true)
        && $actor['user_role']!=='admin')ck_portal_fail(403,'Hanya Super Admin.');
     if(in_array($action,['pjlp_sick_list','pjlp_sick_photo','pjlp_sick_review'],true)&&!in_array($actor['user_role'],['admin','admin_kelurahan'],true))ck_portal_fail(403,'Hanya Admin berwenang.');
