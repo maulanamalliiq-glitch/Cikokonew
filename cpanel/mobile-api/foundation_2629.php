@@ -5,9 +5,9 @@ function cikoko_foundation_contracts():array {
  return [
   'akun_sesi'=>['mobile_tokens'=>['id','token_hash','user_id','username','user_role','expires_at'],'mobile_auth_limits'=>['bucket','attempts','reset_at']],
   'notifikasi'=>['mobile_events'=>['id','category','audience','recipient','dispatched_at'],'mobile_devices'=>['id','user_id','fcm_token'],'mobile_event_reads'=>['user_id','event_id'],'mobile_event_deletes'=>['user_id','event_id']],
-  'chat'=>['mobile_chat'=>['id','user_id','sender','message'],'mobile_chat_receipts'=>['user_id','admin_delivered_id','admin_read_id'],'mobile_chat_photos'=>['id']],
+  'chat'=>['mobile_chat'=>['id','user_id','sender','message'],'mobile_chat_receipts'=>['user_id','admin_delivered_id','admin_read_id'],'mobile_chat_photos'=>['message_id','owner_id','stored_name']],
   'laporan'=>['mobile_reports'=>['id','user_id','kind','status'],'mobile_submission_areas'=>['source','report_id','rt','rw']],
-  'cuti_pjlp'=>['pjlp_employees'=>['id','user_id'],'pjlp_leave_balances'=>['employee_id','leave_year','allowance_days','adjustment_days'],'pjlp_leave_requests'=>['id','employee_id','status','requested_days','official_number','pdf_sha256'],'pjlp_leave_approvals'=>['id','request_id','stage','decision'],'pjlp_leave_audit'=>['id','request_id','event_name']],
+  'cuti_pjlp'=>['pjlp_employees'=>['id','user_id'],'pjlp_leave_balances'=>['employee_id','leave_year','allowance_days','adjustment_days'],'pjlp_leave_requests'=>['id','employee_id','status','requested_days','official_number','pdf_sha256'],'pjlp_leave_approvals'=>['id','request_id','stage','decision'],'pjlp_leave_audit'=>['id','request_id','event_name'],'pjlp_officials'=>['id','user_id','title','qr_file']],
   'surat_sakit'=>['pjlp_sick_letters_2624'=>['id','user_id','status','photo'],'pjlp_sick_deductions_2625'=>['sick_id','employee_id']],
   'absensi_pjlp'=>['pj57_attendance'=>[],'pj57_schedules'=>[],'pj58_reports'=>[],'pj58_shifts'=>[]],
   'pppk'=>['pppk_monthly_reports'=>['id'],'pppk_monthly_photos'=>[],'pppk_staff_attendance'=>[],'pppk_staff_daily'=>[],'pppk_staff_leave_requests'=>['id'],'pppk_staff_leave_approvals'=>[]],
@@ -24,6 +24,9 @@ function cikoko_foundation_inventory(PDO $db):array {
  $q=$db->query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_KEY,EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()");
  $cols=[];
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$cols[$r['TABLE_NAME']][$r['COLUMN_NAME']]=$r;
+ $index=$db->query("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS column_list FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() GROUP BY TABLE_NAME,INDEX_NAME,NON_UNIQUE");
+ $unique=[];foreach($index->fetchAll(PDO::FETCH_ASSOC) as $i)if((int)$i['NON_UNIQUE']===0)$unique[$i['TABLE_NAME']][$i['column_list']]=true;
+ $keys=['mobile_tokens'=>'token_hash','mobile_devices'=>'fcm_token','mobile_civic_pins'=>'user_id','pjlp_leave_balances'=>'employee_id,leave_year','pjlp_sick_deductions_2625'=>'sick_id'];
  $groups=[];$attention=0;
  foreach(cikoko_foundation_contracts() as $module=>$tables){
   $issues=[];
@@ -31,6 +34,7 @@ function cikoko_foundation_inventory(PDO $db):array {
    if(!isset($cols[$table])){$issues[]=['table'=>$table,'state'=>'not_initialized'];continue;}
    $missing=array_values(array_diff($required,array_keys($cols[$table])));
    if($missing)$issues[]=['table'=>$table,'state'=>'missing_columns','columns'=>$missing];
+   if(isset($keys[$table])&&!isset($unique[$table][$keys[$table]]))$issues[]=['table'=>$table,'state'=>'check_unique_key','columns'=>explode(',',$keys[$table])];
    if(in_array('id',$required,true)&&isset($cols[$table]['id'])){
     $id=$cols[$table]['id'];
     if($id['COLUMN_KEY']!=='PRI'||!str_contains(strtolower((string)$id['EXTRA']),'auto_increment'))
