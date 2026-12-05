@@ -1,0 +1,140 @@
+name: Foundation 2629 - cross-module release gate
+on:
+  push:
+    branches: [fix/foundation-2629]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: foundation-2629
+  cancel-in-progress: true
+jobs:
+  database:
+    name: MariaDB - ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [cikoko_test, cikoko_2623_test, cikoko_wilayah_test]
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-root
+          MARIADB_DATABASE: ${{ matrix.database }}
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: synthetic-fixture
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      CIKOKO_DB_TEST: '1'
+      CIKOKO_DB_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=${{ matrix.database }};charset=utf8mb4'
+      CIKOKO_DB_USER: fixture
+      CIKOKO_DB_PASSWORD: synthetic-fixture
+      TEST_MYSQL_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=${{ matrix.database }};charset=utf8mb4'
+      TEST_MYSQL_USER: fixture
+      TEST_MYSQL_PASSWORD: synthetic-fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, gd, mbstring
+          coverage: none
+      - name: Account schema and data integrity, chat storage
+        if: matrix.database == 'cikoko_test'
+        run: |
+          php qa/foundation_2629_test.php
+          php qa/report_integrity_2546_test.php
+          php qa/chat_storage_2544_integration_test.php
+      - name: Legacy key repair, PJLP sick letter, leave and cancellation
+        if: matrix.database == 'cikoko_2623_test'
+        run: |
+          php qa/db_repair_2623_test.php
+          php qa/pjlp_sick_2624_test.php
+          php qa/pjlp_sick_deduction_2625_test.php
+          php qa/pjlp_two_stage_2626_test.php
+      - name: LPJ and RT/RW fresh and legacy
+        if: matrix.database == 'cikoko_wilayah_test'
+        run: |
+          php qa/wilayah_2628_db_test.php fresh
+          php qa/wilayah_2628_db_test.php legacy
+  offline:
+    name: Cross-module PHP and JS regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_mysql, gd, mbstring, curl
+          coverage: none
+      - name: All PHP syntax and website JavaScript
+        run: |
+          find cpanel qa tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          node --check cpanel/assets/js/cikoko-portal.js
+          python3 scripts/check_identity.py
+      - name: Regression coverage by module
+        run: |
+          set -euo pipefail
+          for test in \
+            tests/pjlp_pdf_regression.php \
+            qa/stability_2623_modules_test.php qa/chat_runtime_2566_test.php qa/chat_inbox_2563_test.php qa/chat_hardcheck_2565_test.php \
+            qa/pjlp_shift_recap_2558_test.php qa/pppk_staff_2570_test.php qa/hardcheck_routes_2571_test.php \
+            qa/notification_flow_2572_test.php qa/notification_delivery_test.php qa/account_isolation_contract_test.php \
+            qa/role_permissions_smoke.php qa/password_otp_smoke.php qa/app_update_policy_2606_test.php \
+            qa/jumantik_mandiri_2607_test.php qa/jumantik_public_page_2623_test.php qa/pjlp_sick_2624_test.php \
+            qa/google_login_2608_test.php qa/google_login_errors_2615_test.php \
+            qa/bank_sampah_2610_test.php qa/bank_sampah_mockup_2613_test.php qa/home_bank_sampah_2614_test.php \
+            qa/bank_sampah_archive_2616_test.php qa/bank_sampah_profile_2617_test.php qa/bank_sampah_personal_2618_test.php \
+            qa/app_designer_2620_test.php qa/navbar_laporan_2611_test.php qa/asn_permissions_test.php \
+            qa/staff_ptsp_sosial_asn_test.php qa/superadmin_access_2580_test.php qa/foundation_2629_test.php; do
+            echo "::group::$test"
+            php "$test"
+            echo "::endgroup::"
+          done
+  portal:
+    name: Real portal JS in Chromium and WebKit (synthetic)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run browser checks
+        run: |
+          mkdir -p /tmp/ck-foundation-portal
+          cd /tmp/ck-foundation-portal
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium webkit --with-deps
+          cp "$GITHUB_WORKSPACE/qa/foundation_portal_2629.cjs" .
+          CK_PORTAL_JS="$GITHUB_WORKSPACE/cpanel/assets/js/cikoko-portal.js" node foundation_portal_2629.cjs
+  package:
+    name: Package tested cumulative cPanel overlay
+    needs: [database, offline, portal]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create explicit overlay and integrity manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil, hashlib
+          paths=['mobile-api/index.php','mobile-api/bootstrap.php','mobile-api/foundation_2629.php','mobile-api/civic_lpj.php','mobile-api/rt_rw_service.php','mobile-api/pjlp_leave.php','mobile-api/pjlp_sick_2624.php','site-v3/pages/portal-hub.php','site-v3/modules/portal-gateway.php','assets/js/cikoko-portal.js']
+          patch=Path('patch')
+          for rel in paths:
+              dest=patch/rel
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(Path('cpanel')/rel,dest)
+          assert not any('private' in str(p) or p.suffix=='.sql' or 'config.php' in str(p) for p in patch.rglob('*'))
+          shutil.copy2('docs/foundation-2629.md',patch/'PETUNJUK-2629.md')
+          (patch/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(patch))+'\n' for p in sorted(patch.rglob('*')) if p.is_file()))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2629-FOUNDATION-CPANEL-SIAP-EKSTRAK
+          path: patch/
+          if-no-files-found: error
+          retention-days: 30
