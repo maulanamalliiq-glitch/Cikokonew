@@ -507,7 +507,7 @@ class _HomeState extends State<HomePage> {
     'Surat Ahli Waris'=>Icons.description_outlined,'Persyaratan Ahli Waris'=>Icons.fact_check_outlined,'Surat Pengantar RT/RW'=>Icons.markunread_mailbox_outlined,
     'Surat Wilayah'=>Icons.fact_check_outlined,'Wilayah Ketua RT/RW'=>Icons.location_city_outlined,'Laporan Jumantik'=>Icons.bug_report_outlined,'Laporan Jumantik RT/RW'=>Icons.bug_report_outlined,'Jumantik Mandiri'=>Icons.health_and_safety_outlined,'Berita Jumantik Cikoko'=>Icons.newspaper_outlined,
     'Jumantik Warga'=>Icons.bug_report_outlined,'Laporan Kegiatan'=>Icons.assignment_outlined,'Laporan Kegiatan Admin'=>Icons.assignment_turned_in_outlined,'Verifikasi Ahli Waris'=>Icons.verified_user_outlined,
-    'Laporan LPJ RT'=>Icons.receipt_long_outlined,'Laporan LPJ RW'=>Icons.receipt_long_outlined,'Laporan LPJ LMK'=>Icons.receipt_long_outlined,
+    'Rekap Keuangan LPJ'=>Icons.bar_chart_outlined,'Laporan LPJ RT'=>Icons.receipt_long_outlined,'Laporan LPJ RW'=>Icons.receipt_long_outlined,'Laporan LPJ LMK'=>Icons.receipt_long_outlined,
     'Laporan FKDM'=>Icons.shield_outlined,'Laporan LMK'=>Icons.groups_outlined,
     'Laporan Posyandu'=>Icons.medical_services_outlined,'Laporan Dasawisma'=>Icons.family_restroom_outlined,
     'Laporan PPSU'=>Icons.cleaning_services_outlined,'Laporan Kerja Bakti'=>Icons.volunteer_activism_outlined,
@@ -684,6 +684,7 @@ class _HomeState extends State<HomePage> {
         ? const CikokoStaffGuidePage(role:'asn')
         : const Center(child:Text('Khusus petugas ASN.'));
     case 'Laporan Kegiatan':return _v6Form('Laporan Kegiatan','Pelaporan kegiatan wilayah.',const ReportForm(kind:'kegiatan'));
+    case 'Rekap Keuangan LPJ':return LpjRecapPage(api:api);
     case 'Laporan LPJ RT':return _v6Form('LPJ RT','Pertanggungjawaban kegiatan dan keuangan RT.',LpjPage(api:api,kind:'lpj_rt'));
     case 'Laporan LPJ RW':return _v6Form('LPJ RW','Pertanggungjawaban kegiatan dan keuangan RW.',LpjPage(api:api,kind:'lpj_rw'));
     case 'Laporan LPJ LMK':return LpjLmkMenu(onOpen:switchTo);
