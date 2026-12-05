@@ -57,6 +57,7 @@ void main() {
     'admin':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
     'admin_kelurahan':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
     'asn':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
+    'lurah':['Laporan LPJ RT','Laporan LPJ RW','Laporan LPJ LMK','Rekap Keuangan LPJ','Surat Wilayah'],
     'rt':['Laporan LPJ RT','Surat Wilayah'],
     'rw':['Laporan LPJ RT','Laporan LPJ RW','Surat Wilayah'],
     'bendahara_rt':['Laporan LPJ RT'],
@@ -68,6 +69,7 @@ void main() {
     if(item.key.startsWith('bendahara'))expect(routes,isNot(contains('Surat Wilayah')));
    }
    expect(modulesForRole('warga',{}).any((m)=>m.route=='Laporan LPJ RT'),isFalse);
+   for(final role in roleNames.keys.where((r)=>r!='lurah'))expect(modulesForRole(role,{}).any((f)=>f.route=='Rekap Keuangan LPJ'),isFalse);
  });
  test('Admin Utama mendapat pengelolaan hak akses', () {
    final modules=modulesForRole('admin',{'role:manage':true});
