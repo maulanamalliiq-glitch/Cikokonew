@@ -168,6 +168,9 @@ jobs:
       - name: Paketkan website cPanel dari commit yang sama
         if: env.RELEASE_CODE == '2632'
         run: python3 scripts/package_website_2632.py dist/CikokoSmart-2632-UI-Sinkron-Staging-cPanel.zip
+      - name: Paketkan pembaruan Bank Sampah 2633 untuk cPanel
+        if: env.RELEASE_CODE == '2633'
+        run: python3 scripts/package_bank_2633.py dist/CikokoSmart-2633-Bank-Sampah-cPanel.zip
       - name: Simpan APK dan AAB
         uses: actions/upload-artifact@v4
         with:

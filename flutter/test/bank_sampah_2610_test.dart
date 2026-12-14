@@ -2,10 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cikoko/cikoko_bank_sampah_2610.dart';
 
 void main() {
-  test('Bank Sampah only exposes staff/Admin role catalog', () {
+  test('Bank Sampah exposes registered resident and staff views', () {
     expect(CikokoBankSampahApi2610.supportedRoles,
       containsAll(['pjlp','pppk','asn','lurah','admin','admin_kelurahan']));
-    expect(CikokoBankSampahApi2610.supportedRoles, isNot(contains('warga')));
+    expect(CikokoBankSampahApi2610.supportedRoles, contains('warga'));
+    expect(CikokoBankSampahApi2610.personalRoles, contains('warga'));
+    expect(CikokoBankSampahApi2610.personalRoles, isNot(contains('admin')));
     expect(CikokoBankSampahApi2610.supportedRoles, isNot(contains('guest')));
   });
 

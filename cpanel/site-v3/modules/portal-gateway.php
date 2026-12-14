@@ -5,6 +5,14 @@ declare(strict_types=1);
  * The existing Mobile API remains the only business-rule and authorization layer.
  * This file is loaded only after the website bootstrap starts an authenticated session.
  */
+const CK_PORTAL_BANK_ACTIONS = [
+    'bank_members' => 'members',
+    'bank_archive_2026' => 'archive_2026',
+    'bank_archive_historical' => 'archive_historical',
+    'bank_member_set' => 'member_set',
+    'bank_archive_link' => 'archive_link_set',
+];
+
 function ck_portal_actions(): array {
     // Method whitelist. A newly added API action is not automatically web-accessible.
     $get = [
@@ -22,7 +30,7 @@ function ck_portal_actions(): array {
       'boarding_list','document_detail','waris_attachment','waris_witness_capabilities',
       'v211_ppsu_list','v211_ppsu_detail','v211_ppsu_photo',
       'review_admin','dynamic_modules','integrated_services','content','boarding_public',
-      'chat_diagnostics'
+      'chat_diagnostics','bank_members','bank_archive_2026','bank_archive_historical'
     ];
     $post = [
       'accounts_role_update','accounts_create','accounts_status_update','accounts_password_reset','accounts_email_update',
@@ -41,7 +49,7 @@ function ck_portal_actions(): array {
       'civic_submit','civic_edit','civic_review','civic_pin_set',
       'boarding_save','boarding_verify','waris','waris_stage','waris_format',
       'waris_request_correction','waris_resubmit','waris_add_witnesses',
-      'account_request','account_request_resolve','admin_waris_date'
+      'account_request','account_request_resolve','admin_waris_date','bank_member_set','bank_archive_link'
     ];
     $map=[]; foreach($get as $action)$map[$action]['GET']=true;
     foreach($post as $action)$map[$action]['POST']=true;
@@ -96,6 +104,7 @@ function ck_portal_gateway(): never {
     $method=strtoupper((string)($_SERVER['REQUEST_METHOD']??'GET'));
     if(!preg_match('/^[a-z][a-z0-9_]{0,70}$/D',$action)
        ||!isset(ck_portal_actions()[$action][$method]))ck_portal_fail(404,'Layanan tidak tersedia melalui website.');
+    if(isset(CK_PORTAL_BANK_ACTIONS[$action])&&$actor['user_role']!=='admin')ck_portal_fail(403,'Hanya Super Admin.');
     if($method==='POST'){
         $csrf=(string)($_SERVER['HTTP_X_CIKOKO_CSRF']??$_POST['csrf']??'');
         if($csrf===''||!hash_equals(csrf(),$csrf))ck_portal_fail(419,'Sesi keamanan berubah. Muat ulang halaman.');
@@ -138,9 +147,10 @@ function ck_portal_gateway(): never {
             if(!preg_match('/^[a-z][a-z0-9_]{0,50}$/D',(string)$key)||is_array($value))unset($parameters[$key]);
         }
         if(count($parameters)>24)ck_portal_fail(422,'Terlalu banyak parameter.');
-        $parameters=['action'=>$action]+$parameters;
+        $parameters=['action'=>CK_PORTAL_BANK_ACTIONS[$action]??$action]+$parameters;
         // PPSU memakai endpoint v211.php di aplikasi; hanya empat aksi di whitelist.
-        $script=str_starts_with($action,'v211_ppsu_')?'v211.php':'index.php';
+        $script=isset(CK_PORTAL_BANK_ACTIONS[$action])?'bank_sampah_2610.php':
+            (str_starts_with($action,'v211_ppsu_')?'v211.php':'index.php');
         $url=ck_portal_api_origin().'/mobile-api/'.$script.'?'.http_build_query($parameters,'','&',PHP_QUERY_RFC3986);
         $curl=curl_init($url);
         curl_setopt_array($curl,[
