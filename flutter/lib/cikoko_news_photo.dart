@@ -133,7 +133,7 @@ class _CikokoNewsPhotoState extends State<CikokoNewsPhoto> {
                           child: Image.memory(
                             bytes,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Text(
+                            errorBuilder: (context, error, stackTrace) => const Text(
                               'Foto tidak dapat ditampilkan.',
                               style: TextStyle(color: Colors.white),
                             ),
