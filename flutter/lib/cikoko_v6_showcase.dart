@@ -68,11 +68,19 @@ class V6Section extends StatelessWidget{
  @override Widget build(BuildContext context)=>Padding(
   padding:const EdgeInsets.only(top:6,bottom:11),
   child:Row(children:[
-   Expanded(child:Text(title,style:const TextStyle(
+   Expanded(flex:2,child:Text(title,style:const TextStyle(
      color:V6.ink,fontWeight:FontWeight.w800,fontSize:15,letterSpacing:-.15))),
-   if(action!=null&&onAction!=null)TextButton(onPressed:onAction,
-     style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:5),minimumSize:const Size(0,32)),
-     child:Text('$action  →',style:const TextStyle(fontSize:10.5,fontWeight:FontWeight.w700,color:V6.blue))),
+   if(action!=null&&onAction!=null)Flexible(
+    child:Align(alignment:Alignment.centerRight,
+     child:TextButton(onPressed:onAction,
+      style:TextButton.styleFrom(
+       padding:const EdgeInsets.symmetric(horizontal:5),
+       minimumSize:const Size(0,32)),
+      child:Text('$action  →',textAlign:TextAlign.end,
+       style:const TextStyle(fontSize:10.5,fontWeight:FontWeight.w700,color:V6.blue)),
+     ),
+    ),
+   ),
   ]));
 }
 
@@ -370,24 +378,33 @@ class V6CitizenServices extends StatelessWidget{
   return Column(children:[
    V6Section(title:'Layanan Masyarakat',action:'Lihat Semua',
      onAction:()=>navigate('Layanan Online')),
-   GridView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-    gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
-     crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,
-     mainAxisExtent:50 + MediaQuery.textScalerOf(context).scale(25)),
-    children:[
-     for(final e in entries)Material(color:Colors.white,
-       borderRadius:V6.radius(12),child:InkWell(
-       onTap:()=>navigate(e.$2),borderRadius:V6.radius(12),
-       child:Container(
-        padding:const EdgeInsets.all(9),
-        decoration:BoxDecoration(border:Border.all(color:V6.border),borderRadius:V6.radius(12)),
-        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-          Icon(e.$3,size:24,color:V6.blue),
-          const SizedBox(height:8),
-          Text(e.$1,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
-           style:const TextStyle(fontSize:10.8,color:V6.ink,fontWeight:FontWeight.w800))
-        ])))),
-    ]),
+   for(var index=0;index<entries.length;index+=2)
+    Padding(padding:EdgeInsets.only(bottom:index+2<entries.length?9:0),
+     child:IntrinsicHeight(
+      child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+       for(final entry in entries.skip(index).take(2))...[
+        if(entry!=entries[index])const SizedBox(width:9),
+        Expanded(child:Material(color:Colors.white,borderRadius:V6.radius(12),
+         child:InkWell(
+          onTap:()=>navigate(entry.$2),borderRadius:V6.radius(12),
+          child:Container(
+           constraints:const BoxConstraints(minHeight:75),
+           padding:const EdgeInsets.all(9),
+           decoration:BoxDecoration(
+            border:Border.all(color:V6.border),borderRadius:V6.radius(12)),
+           child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Icon(entry.$3,size:24,color:V6.blue),
+            const SizedBox(height:8),
+            Text(entry.$1,textAlign:TextAlign.center,
+             style:const TextStyle(fontSize:10.8,color:V6.ink,fontWeight:FontWeight.w800)),
+           ]),
+          ),
+         ),
+        )),
+       ],
+      ]),
+     ),
+    ),
   ]);
  }
 }
