@@ -14,6 +14,7 @@ class CikokoReportDestination2611 {
 List<CikokoReportDestination2611> cikokoReportsForModules2611(
     List<RoleFeature> modules) {
   const explicit = <String>{
+    'Publikasi Kegiatan','Konfirmasi Publikasi Laporan',
     'Riwayat', 'Jumantik Mandiri', 'Laporan Jumantik RT/RW',
     'Verifikasi Jumantik', 'Verifikasi Jumantik Mandiri',
     'Bank Sampah Cikoko', 'Absensi dan Kinerja PJLP',
@@ -35,7 +36,7 @@ List<CikokoReportDestination2611> cikokoReportsForModules2611(
       group='Jumantik';icon=Icons.bug_report_outlined;
     } else if(route=='Bank Sampah Cikoko') {
       group='Bank Sampah';icon=Icons.recycling_outlined;
-    } else if(route.startsWith('Verifikasi') ||
+    } else if(route.startsWith('Konfirmasi') || route.startsWith('Verifikasi') ||
         route.startsWith('Kelola') || route.startsWith('Persetujuan')) {
       group='Verifikasi & Persetujuan';icon=Icons.verified_outlined;
     } else if(route.contains('Kinerja') || route.contains('Cuti') ||
@@ -91,7 +92,7 @@ class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611>
   }
 
   void choose(CikokoReportDestination2611 item){
-    if(widget.guest){widget.navigate(item.route);return;}
+    if(widget.guest&&item.route!='Publikasi Kegiatan'){widget.navigate(item.route);return;}
     if(shell.currentState?.isDrawerOpen==true)Navigator.of(context).pop();
     setState(()=>chosenRoute=item.route);
   }

@@ -35,6 +35,7 @@ import 'jumantik_review_2606.dart';
 import 'cikoko_jumantik_mandiri_2607.dart';
 import 'cikoko_google_auth_2608.dart';
 import 'cikoko_bank_sampah_2610.dart';
+import 'cikoko_activity_reports.dart';
 import 'cikoko_reports_workspace_2611.dart';
 import 'waris_requirements.dart';
 import 'admin_accounts.dart';
@@ -288,7 +289,7 @@ class _HomeState extends State<HomePage> {
   String get roleLabel=>role=='guest'?'Portal Publik':(roleNames[role]??role.toUpperCase());
   bool get isStaff=>role!='warga'&&role!='guest';
   bool get isAdmin=>capabilities['reports:view']==true;
-  List<RoleFeature> get modules=>role=='guest'?[roleFeatures['services']!,roleFeatures['waris']!,roleFeatures['waris_requirements']!,roleFeatures['jumantik']!,roleFeatures['jumantik_mandiri_news']!,roleFeatures['news']!,roleFeatures['announcements']!,roleFeatures['gallery']!]:modulesForRole(role,capabilities);
+  List<RoleFeature> get modules=>role=='guest'?[roleFeatures['activity_public']!,roleFeatures['services']!,roleFeatures['waris']!,roleFeatures['waris_requirements']!,roleFeatures['jumantik']!,roleFeatures['jumantik_mandiri_news']!,roleFeatures['news']!,roleFeatures['announcements']!,roleFeatures['gallery']!]:modulesForRole(role,capabilities);
   @override void initState(){super.initState();load();if(api.token!=null){push=PushService(api);push!.start((){ refresh(); refreshPublishedContent(); },onLocalOpen:(id){
       Map<String,dynamic>? entry;
       for(final candidate in events){
@@ -630,6 +631,12 @@ class _HomeState extends State<HomePage> {
       return role=='admin'||role=='admin_kelurahan'
         ?CikokoAdminPushPage(api:api,onSent:refresh)
         :const Center(child:Text('Menu ini hanya untuk administrator.'));
+    case 'Publikasi Kegiatan':return CikokoActivityReports(
+      api:api,onJumantikRoute:switchTo);
+    case 'Konfirmasi Publikasi Laporan':
+      return role=='admin'
+        ?CikokoActivityReports(api:api,mode:ActivityMode.admin,onJumantikRoute:switchTo)
+        :const Center(child:Text('Khusus Admin Utama.'));
     case 'Laporan Terpadu':return CikokoReportsWorkspace2611(
       role:role,guest:guest,modules:modules,letterCounts:letterCounts,
       navigate:switchTo,buildReport:_pageForRoute);
@@ -736,7 +743,11 @@ class _HomeState extends State<HomePage> {
   }}
   Widget _v6Form(String title,String description,Widget content)=>Column(children:[
     V6FormHeading(title:title,description:description),
-    Expanded(child:content),
+    Expanded(child:content is ReportForm
+      ?CikokoActivityModule(api:api,category:content.kind,form:content)
+      :content is PpsuReportPage
+        ?CikokoActivityModule(api:api,category:'ppsu',form:content)
+        :content),
   ]);
   Widget featureUnavailable(String name) => Center(child:Padding(padding:const EdgeInsets.all(22),child:Card(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.construction_outlined,size:44,color:blue),const SizedBox(height:16),Text(name,style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:10),const Text('Halaman ini tercantum dalam rancangan role, tetapi modul data dan API belum tersedia. Tidak ada perubahan data yang dilakukan.',textAlign:TextAlign.center),const SizedBox(height:18),FilledButton(onPressed:()=>switchTo('Dashboard'),child:const Text('Kembali ke Beranda'))])))));
   Widget menuPage()=>ListView(padding:const EdgeInsets.all(14),children:[
@@ -1357,7 +1368,7 @@ const SizedBox(height:12),Text('Dokumen Kondisional',style:Theme.of(c).textTheme
 class ReportForm extends StatefulWidget{final String kind;const ReportForm({super.key,required this.kind});@override State<ReportForm> createState()=>_ReportState();}
 class _ReportState extends State<ReportForm>{final address=TextEditingController(),phone=TextEditingController(),notes=TextEditingController();String? photo;bool sending=false;double progress=0;
  @override void dispose(){address.dispose();phone.dispose();notes.dispose();super.dispose();}
- Future<void> send()async{if(address.text.trim().isEmpty||notes.text.trim().isEmpty||photo==null){notify(context,'Lengkapi alamat, keterangan dan foto',error:true);return;}setState(()=>sending=true);try{await api.upload('report',{'kind':widget.kind,'address':address.text,'phone':phone.text,'notes':notes.text},{'photo':[photo!]},progress:(p){if(mounted)setState(()=>progress=p);});if(mounted)notify(context,'Laporan berhasil dikirim');}catch(e){if(mounted)notify(context,'$e',error:true);}finally{if(mounted)setState(()=>sending=false);}}
+ Future<void> send()async{if(address.text.trim().isEmpty||notes.text.trim().isEmpty||photo==null){notify(context,'Lengkapi alamat, keterangan dan foto',error:true);return;}setState(()=>sending=true);try{await api.upload('report',{'kind':widget.kind,'address':address.text,'phone':phone.text,'notes':notes.text},{'photo':[photo!]},progress:(p){if(mounted)setState(()=>progress=p);});if(mounted)notify(context,'Laporan dikirim dan menunggu konfirmasi Admin Utama.');}catch(e){if(mounted)notify(context,'$e',error:true);}finally{if(mounted)setState(()=>sending=false);}}
  @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[Field('Alamat / Lokasi',address),Field('Nomor telepon',phone),Field('Keterangan kegiatan / hasil pemantauan',notes,lines:5),PhotoInput(label:'Foto bukti kegiatan',onChanged:(f)=>photo=f),if(sending)...[LinearProgressIndicator(value:progress),Text('${(progress*100).round()}%')],FilledButton(onPressed:sending?null:send,child:const Text('Kirim Laporan'))]);
 }
 class HistoryPage extends StatefulWidget{const HistoryPage({super.key});@override State<HistoryPage> createState()=>_HistoryState();}

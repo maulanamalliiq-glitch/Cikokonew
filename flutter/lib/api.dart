@@ -66,7 +66,8 @@ class CikokoApi {
     final target=action.startsWith('google_')?root.replaceFirst('index.php','google_login_2608.php'):
       (action.startsWith('chat_v2548_')?root.replaceFirst('index.php','chat_v2548.php')
       :(action.startsWith('admin_push_')?root.replaceFirst('index.php','admin_push.php')
-      :(action.startsWith('v211_')?root.replaceFirst('index.php','v211.php'):root)));
+      :(action.startsWith('v211_')?root.replaceFirst('index.php','v211.php')
+      :action.startsWith('activity_')?root.replaceFirst('index.php','activity_reports.php'):root)));
     final u=Uri.parse('$target?action=$action');
     final sessionAtStart=token;
     final progressId=body!=null?CikokoRequestProgress.begin():null;

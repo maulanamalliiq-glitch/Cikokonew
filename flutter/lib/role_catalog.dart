@@ -15,6 +15,8 @@ const roleNames = <String,String>{
   'posyandu': 'Posyandu', 'ppsu': 'PPSU', 'warga': 'Warga',
 };
 const roleFeatures = <String,RoleFeature>{
+ 'activity_public': RoleFeature('Publikasi Kegiatan','Ringkasan laporan yang disetujui','Publikasi Kegiatan'),
+ 'activity_admin': RoleFeature('Konfirmasi Publikasi Laporan','Periksa dan terbitkan ringkasan publik','Konfirmasi Publikasi Laporan'),
   'news': RoleFeature('Berita & Kegiatan','Informasi dan kegiatan kelurahan','Berita & Kegiatan'),
   'announcements': RoleFeature('Pengumuman','Informasi resmi pelayanan dan warga','Pengumuman'),
   'services': RoleFeature('Layanan Masyarakat','Pilih pelayanan yang dibutuhkan','Layanan Online'),
@@ -133,6 +135,8 @@ List<RoleFeature> modulesForRole(String role, Map<String,bool> caps) {
  if(!roleMenus.containsKey(role))names.remove('bank_sampah');
  if(role!='admin'&&role!='admin_kelurahan')names.add('jumantik');
  if(role=='jumantik_rt'||role=='jumantik_rw')names.add('jumantik_rt_rw');
+ names.add('activity_public');
+ if(role=='admin')names.add('activity_admin');
  names.add('jumantik_news');
  names.add('jumantik_mandiri_news');
  for(final entry in capabilityMenuBindings.entries) {
