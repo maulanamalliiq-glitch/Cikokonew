@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/../modules/portal-gateway.php';
+require_once __DIR__.'/../../includes/cikoko-design.php';
 require_once __DIR__.'/../modules/jumantik-core.php';
 $actor=ck_portal_actor();
 if(!$actor){header('Location: '.v3_path('login'),true,303);exit;}
@@ -82,8 +83,10 @@ if(!$ckPortalEmbedded)v3_page_start('Dashboard Terpadu');
 @media(max-width:880px){.admin-workspace .ckp-quickbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.admin-workspace .ckp-quick-help{grid-column:1/-1;margin-top:0;justify-self:start}}
 @media(max-width:570px){.admin-workspace .ckp-quickbar{grid-template-columns:1fr;padding:12px}.admin-workspace .ckp-quick-help{grid-column:auto}.admin-workspace .ckp-embedded .ckp-topstats{justify-content:flex-start;flex-wrap:wrap}.admin-workspace .ckp-embedded .ckp-content{padding:14px 12px}}
 </style>
+<link rel="stylesheet" href="<?=htmlspecialchars(v3_path('assets/cikoko-design-tokens.css'), ENT_QUOTES, 'UTF-8')?>">
+<link rel="stylesheet" href="<?=htmlspecialchars(v3_path('assets/cikoko-design.css'), ENT_QUOTES, 'UTF-8')?>">
 <?php endif;?>
-<<?=$ckPortalEmbedded?'section':'main'?> id="<?=$ckPortalEmbedded?'ckp-admin-portal':'main'?>" class="ckp-shell <?=$ckPortalEmbedded?'ckp-embedded':''?>" data-portal-api="<?=v3_h(v3_path('kantor-api'))?>"
+<<?=$ckPortalEmbedded?'section':'main'?> id="<?=$ckPortalEmbedded?'ckp-admin-portal':'main'?>" data-ck-role="<?=htmlspecialchars(cikoko_design_role($role), ENT_QUOTES, 'UTF-8')?>" class="ckp-shell <?=$ckPortalEmbedded?'ckp-embedded':''?>" data-portal-api="<?=v3_h(v3_path('kantor-api'))?>"
   data-csrf="<?=v3_h(csrf())?>" data-user-name="<?=v3_h(v3_display_name())?>" data-role="<?=v3_h($role)?>"
   data-admin-url="<?=v3_h(v3_path('admin'))?>">
  <?php if(!$ckPortalEmbedded && !$isSuper):?>

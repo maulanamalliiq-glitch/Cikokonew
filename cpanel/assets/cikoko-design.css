@@ -1,0 +1,67 @@
+/* Shared presentation for the public site and authenticated workspaces. */
+body[data-ck-role], body.cs-app {
+    color: var(--ck-ink);
+    background: linear-gradient(150deg, var(--ck-wash), var(--ck-paper) 55%, #fff);
+}
+body[data-ck-role] :is(main, .admin-content, .ckp-content, .ckp-workspace),
+.cs-shell { min-width: 0; overflow-wrap: anywhere; }
+body[data-ck-role] :is(.topbar, .admin-header, .ckp-side), .cs-topbar {
+    border-color: var(--ck-line);
+}
+body[data-ck-role] :is(.card, .panel, .ckp-side, .ckp-workspace),
+.cs-app :is(.cs-service, .cs-news, .cs-bank, .cs-account-status) {
+    border: 1px solid var(--ck-line);
+    border-radius: 14px;
+    box-shadow: 0 4px 14px #1b386a12;
+}
+body[data-ck-role] :is(.button-primary, .btn-primary, .ckp-primary), .cs-app .cs-login {
+    color: #fff;
+    background: linear-gradient(115deg, var(--ck-accent), var(--ck-end));
+}
+body[data-ck-role] .ckp-hero, .cs-app .cs-hero {
+    color: #fff;
+    background: linear-gradient(143deg, #102655, var(--ck-accent) 70%, #135679);
+    border-radius: 18px;
+    box-shadow: 0 14px 30px #142d6428;
+}
+.cs-app .cs-hero h1, .cs-app .cs-hero h1 span, .cs-app .cs-hero p { color: #fff; }
+.cs-app .cs-hero h1 { font-size: clamp(1.75rem, 4vw, 3.7rem); line-height: 1.12; }
+.cs-app .cs-hero .cs-primary { background: white; color: var(--ck-accent); }
+.cs-app .cs-hero .cs-outline { background: #e1f9ff; color: #0d355d; border-color: transparent; }
+.cs-app .cs-brand strong { color: var(--ck-accent); }
+.cs-app :is(.cs-service, .cs-news) { min-width: 0; }
+.cs-app .cs-service:nth-child(3n+1) { background: linear-gradient(140deg, #dfedff, white 74%); }
+.cs-app .cs-service:nth-child(3n+2) { background: linear-gradient(140deg, #d9f6ed, white 74%); }
+.cs-app .cs-service:nth-child(3n+3) { background: linear-gradient(140deg, #f0e5ff, white 74%); }
+.cs-app .cs-service:nth-child(3n+2) .cs-service-icon { color: var(--ck-teal); background: #dfefea; }
+.cs-app .cs-service:nth-child(3n+3) .cs-service-icon { color: var(--ck-purple); background: #eee2fb; }
+.cs-app .cs-heading h2 { padding-inline-start: 10px; border-inline-start: 4px solid var(--ck-accent); }
+.cs-app .cs-bank, .cs-app .cs-account-status { padding: 16px; background: #fff; }
+.cs-app .cs-bank p { color: var(--ck-muted); }
+.cs-bank-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.cs-bank-values > div { padding: 10px; border-radius: 10px; background: var(--ck-wash); }
+.cs-bank-values dt { color: var(--ck-muted); }
+.cs-bank-values dd { margin: 2px 0 0; font-weight: 800; color: var(--ck-accent); }
+.cs-app .cs-more { flex-shrink: 0; }
+body[data-ck-role] :is(input, select, textarea) { max-inline-size: 100%; }
+body[data-ck-role] :is(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid #b76a17;
+    outline-offset: 2px;
+}
+@media (max-width: 520px) {
+    .cs-app .cs-heading { flex-wrap: wrap; gap: 8px; }
+    .cs-app .cs-hero-actions { flex-wrap: wrap; }
+    .cs-app .cs-hero-text { min-width: 0; }
+    .cs-app .cs-hero h1, .cs-app .cs-hero p { overflow-wrap: anywhere; }
+}
+
+.cs-service-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cs-bank-values[hidden] { display: none; }
+.ckp-shell[data-ck-role] :is(.ckp-view-head, .ckp-nav-item[aria-current="page"]) {
+    background: var(--ck-wash);
+    color: var(--ck-accent);
+}
+.ckp-shell[data-ck-role] .ckp-hero {
+    color: #fff;
+    background: linear-gradient(115deg, var(--ck-accent), var(--ck-end));
+}

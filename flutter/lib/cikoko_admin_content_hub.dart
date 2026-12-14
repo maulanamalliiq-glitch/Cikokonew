@@ -215,7 +215,9 @@ class CikokoAdminBottomNav extends StatelessWidget {
    ('Laporan',Icons.fact_check_outlined),
    ('Akun',Icons.person_outline),
   ];
-  return SafeArea(top:false,child:Container(height:68,
+  final extraHeight = (MediaQuery.textScalerOf(context).scale(12) - 12)
+      .clamp(0.0, double.infinity).toDouble();
+  return SafeArea(top:false,child:Container(height:68 + extraHeight,
    decoration:const BoxDecoration(color:Colors.white,
     border:Border(top:BorderSide(color:V6.border))),
    child:Row(children:[
@@ -228,7 +230,7 @@ class CikokoAdminBottomNav extends StatelessWidget {
           borderRadius:V6.radius(11)),
         child:Icon(options[i].$2,size:22,color:i==selected?V6.blue:V6.secondary)),
        const SizedBox(height:4),
-       Text(options[i].$1,style:TextStyle(fontSize:10.2,
+       Text(options[i].$1,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10.2,
          color:i==selected?V6.blue:V6.ink,
          fontWeight:i==selected?FontWeight.w800:FontWeight.w600)),
       ]),

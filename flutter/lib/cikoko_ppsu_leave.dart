@@ -236,7 +236,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     materialText.Text(ekbang?'Periksa draf PDF. Jika disetujui, pengajuan diteruskan kepada Lurah.':'Periksa draf PDF. Persetujuan Lurah menerbitkan nomor dan PDF final.'),
     TextButton.icon(onPressed:()=>previewLetter(r),icon:const Icon(Icons.picture_as_pdf),label:const materialText.Text('Lihat PDF layar penuh')),
-    DropdownButtonFormField<String>(value:decision,decoration:InputDecoration(labelText:'Keputusan '+stage),
+    DropdownButtonFormField<String>(isExpanded:true,value:decision,decoration:InputDecoration(labelText:'Keputusan '+stage),
      items:const [
       DropdownMenuItem(value:'approve',child:materialText.Text('Setujui')),
       DropdownMenuItem(value:'revision',child:materialText.Text('Minta revisi')),

@@ -528,19 +528,23 @@ class _HomeState extends State<HomePage> {
     ));
     if(leave==true&&mounted){SystemNavigator.pop();}
   }
-  @override Widget build(BuildContext c)=>PopScope(canPop:false,onPopInvokedWithResult:(didPop,result){if(!didPop)confirmExit();},child:Scaffold(
+  @override Widget build(BuildContext c){
+    final colors=cikokoColorsForRole(role);
+    return Theme(data:cikokoUnifiedTheme(colors),child:PopScope(canPop:false,onPopInvokedWithResult:(didPop,result){if(!didPop)confirmExit();},child:Scaffold(
     appBar:AppBar(
       backgroundColor:Colors.white,foregroundColor:V6.ink,
+      toolbarHeight:56 + (MediaQuery.textScalerOf(c).scale(28) - 28)
+          .clamp(0.0, double.infinity).toDouble(),
       titleSpacing:0,elevation:0,
       systemOverlayStyle:SystemUiOverlayStyle.dark,
       title:Row(children:[
        Container(width:35,height:35,padding:const EdgeInsets.all(2),
-        decoration:BoxDecoration(color:V6.pale,borderRadius:V6.radius(9)),
+        decoration:BoxDecoration(color:colors.wash,borderRadius:V6.radius(9)),
         child:const Logo(size:30)),
        const SizedBox(width:9),
        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Cikoko Smart',maxLines:1,overflow:TextOverflow.ellipsis,
-          style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:V6.ink)),
+        Text('Cikoko Smart',maxLines:1,overflow:TextOverflow.ellipsis,
+          style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:colors.accent)),
         Text(section=='Dashboard'?'Kelurahan Cikoko · '+roleLabel:section,
           maxLines:1,overflow:TextOverflow.ellipsis,
           style:const TextStyle(fontSize:10.4,color:V6.secondary)),
@@ -579,11 +583,12 @@ class _HomeState extends State<HomePage> {
         heroTag:'cikoko-quick-report-chat',
         tooltip:role=='admin'||role=='admin_kelurahan'?'Chat Admin':'Chat Cikoko',
         onPressed:()=>switchTo(role=='admin'||role=='admin_kelurahan'?'Pesan Masuk':'Hubungi Kami'),
-        backgroundColor:V6.blue,
+        backgroundColor:colors.accent,
         foregroundColor:Colors.white,
         child:const Icon(Icons.chat_bubble_outline_rounded))
       :null,
-  ));
+  )));
+  }
   // Wrap every route with allowlisted, published presentation components.
   // Native access rules and page widgets remain unchanged.
   Widget _page()=>CikokoUiPageFrame2620(

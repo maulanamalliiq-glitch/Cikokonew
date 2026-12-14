@@ -1,0 +1,18 @@
+{
+  "colors": {
+    "ink": "#13234A",
+    "muted": "#465977",
+    "line": "#DCE5F5",
+    "paper": "#F5F7FF",
+    "teal": "#087064",
+    "amber": "#96440C",
+    "purple": "#5B32A4"
+  },
+  "roles": {
+    "warga": ["#164BBF", "#3F37B2", "#E9F1FF"],
+    "pjlp": ["#087064", "#0B5E78", "#E2F8EF"],
+    "pppk": ["#5B32A4", "#763688", "#F3EAFF"],
+    "wilayah": ["#96440C", "#994529", "#FFF0DF"],
+    "admin": ["#293B86", "#4C3093", "#EFEDFF"]
+  }
+}

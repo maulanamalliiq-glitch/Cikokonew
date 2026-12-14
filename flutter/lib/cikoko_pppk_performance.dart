@@ -535,12 +535,11 @@ class _PppkEditorState extends State<_PppkEditor>{
        ])),
      ])),
     const SizedBox(height:4),
-    if(id!=null)Row(children:[
-     Expanded(child:OutlinedButton.icon(onPressed:busy?null:previewReport,
-      icon:const Icon(Icons.visibility_outlined),label:const Text('Preview PDF'))),
-     const SizedBox(width:10),
-     Expanded(child:OutlinedButton.icon(onPressed:busy?null:downloadReport,
-      icon:const Icon(Icons.download_outlined),label:const Text('Unduh PDF'))),
+    if(id!=null)Wrap(spacing:10,runSpacing:8,children:[
+     OutlinedButton.icon(onPressed:busy?null:previewReport,
+      icon:const Icon(Icons.visibility_outlined),label:const Text('Preview PDF')),
+     OutlinedButton.icon(onPressed:busy?null:downloadReport,
+      icon:const Icon(Icons.download_outlined),label:const Text('Unduh PDF')),
     ]),
     if(editable)...[
      const SizedBox(height:8),

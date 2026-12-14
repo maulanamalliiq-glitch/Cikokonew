@@ -1,18 +1,23 @@
 package com.KelurahanCikoko.malik
 
+import android.content.ClipData
 import android.content.ContentValues
+import android.content.Intent
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val pdfChannel = "cikoko/pdf_downloads"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        configureChatPhotoSharing(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannel).setMethodCallHandler { call, result ->
             if (call.method != "savePdfToDownloads") {
                 result.notImplemented()
@@ -55,5 +60,47 @@ class MainActivity : FlutterActivity() {
                 result.error("SAVE_PDF_FAILED", error.message ?: "Gagal menyimpan PDF", null)
             }
         }
+    }
+
+    private fun configureChatPhotoSharing(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cikoko/chat_photo")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "shareImage") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                var file: File? = null
+                try {
+                    val bytes = requireNotNull(call.argument<ByteArray>("bytes"))
+                    require(bytes.isNotEmpty() && bytes.size <= 4 * 1024 * 1024)
+                    val mime = requireNotNull(call.argument<String>("mime"))
+                    val extension = when (mime) {
+                        "image/jpeg" -> "jpg"
+                        "image/png" -> "png"
+                        "image/webp" -> "webp"
+                        else -> throw IllegalArgumentException("Format foto tidak didukung")
+                    }
+                    val directory = File(cacheDir, "shared-chat-photos")
+                    check(directory.isDirectory || directory.mkdir())
+                    val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                    directory.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }
+                        ?.forEach { it.delete() }
+                    val attachment = File.createTempFile("Foto-Cikoko-", ".$extension", directory)
+                    file = attachment
+                    attachment.writeBytes(bytes)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.chatphotos", attachment)
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = mime
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newRawUri("Foto chat Cikoko", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(share, "Bagikan foto chat"))
+                    result.success(null)
+                } catch (error: Exception) {
+                    file?.delete()
+                    result.error("SHARE_IMAGE_FAILED", "Foto tidak dapat dibagikan.", null)
+                }
+            }
     }
 }

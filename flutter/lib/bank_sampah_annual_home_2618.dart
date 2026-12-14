@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'api.dart';
+
 /// Read-only annual aggregate, not an account balance. Published/closed data only.
 class BankSampahAnnualHome2618 extends StatefulWidget {
   const BankSampahAnnualHome2618({super.key});
@@ -13,7 +15,7 @@ class BankSampahAnnualHome2618 extends StatefulWidget {
 
 class _BankSampahAnnualHome2618State extends State<BankSampahAnnualHome2618> {
   late Future<Map<String, dynamic>> pending;
-  int get year => DateTime.now().year;
+  int get year => DateTime.now().toUtc().add(const Duration(hours: 7)).year;
 
   @override
   void initState() {
@@ -23,7 +25,7 @@ class _BankSampahAnnualHome2618State extends State<BankSampahAnnualHome2618> {
 
   Future<Map<String, dynamic>> fetchTotals() async {
     final endpoint = Uri.parse(
-      'https://datawebs.my.id/mobile-api/bank_sampah_public_2618.php',
+      CikokoApi.root.replaceFirst('index.php', 'bank_sampah_public_2618.php'),
     ).replace(queryParameters: {'year': '$year'});
     final response = await http.get(endpoint, headers: {
       'Accept': 'application/json',

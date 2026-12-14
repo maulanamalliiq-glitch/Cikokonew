@@ -261,7 +261,7 @@ class _CikokoUiHome2620State extends State<CikokoUiHome2620> {
         onRefresh: refresh,
         child: ListView(
           key: const Key('v6_home'),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 72),
           children: [
             for (final key in order)
               if (visible[key] != false || key == 'letters')

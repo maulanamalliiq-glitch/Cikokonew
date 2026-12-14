@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'cikoko_chat_photo_preview.dart';
 import 'api.dart';
 import 'cikoko_v6_showcase.dart';
 
@@ -267,14 +268,12 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
    width:215,height:165,fit:BoxFit.cover,
    errorBuilder:(_,__,___)=>const SizedBox(height:90,width:190,
     child:Center(child:Text('Foto belum tersedia'))));
-  return GestureDetector(onTap:()=>showDialog<void>(context:context,builder:(c)=>Dialog(
-    child:Stack(children:[
-      InteractiveViewer(child:Image.network(photoUrl(id),
-         headers:widget.api.authHeaders(),fit:BoxFit.contain)),
-      Positioned(top:2,right:2,child:IconButton(
-         onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.close))),
-    ])),
-  ),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:image));
+  return Semantics(button:true,label:'Lihat foto chat',
+   child:GestureDetector(onTap:()=>showDialog<void>(
+    context:context,
+    builder:(_)=>CikokoChatPhotoPreview(
+     url:Uri.parse(photoUrl(id)),headers:widget.api.authHeaders(),messageId:id),
+   ),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:image)));
  }
  Widget bubble(Map<String,dynamic> m){
   final mine=isStaff?m['sender']=='admin':m['sender']=='warga';
@@ -285,7 +284,8 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
   return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,
    child:Container(
     margin:const EdgeInsets.symmetric(vertical:4),
-    constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.8),
+    constraints:BoxConstraints(maxWidth:(MediaQuery.sizeOf(context).width*.8)
+      .clamp(0.0, 520.0).toDouble()),
     decoration:BoxDecoration(color:mine?const Color(0xffe5f1ff):Colors.white,
      border:Border.all(color:V6.border),borderRadius:BorderRadius.circular(13)),
     padding:const EdgeInsets.symmetric(horizontal:11,vertical:9),
@@ -294,14 +294,12 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
      if(m['has_photo']!=true||(m['message']??'').toString()!='📷 Foto')
        Text((m['message']??'').toString(),style:const TextStyle(color:V6.ink,fontSize:12.5)),
      const SizedBox(height:5),
-     Row(mainAxisSize:MainAxisSize.min,children:[
+     Wrap(spacing:5,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text((m['created_at']??'').toString().split(' ').last,
        style:const TextStyle(fontSize:9.5,color:V6.secondary)),
       if(mine)...[
-       const SizedBox(width:7),
        Icon(delivered?Icons.done_all_rounded:Icons.check_rounded,size:16,
          color:read?const Color(0xff139a4a):V6.secondary),
-       const SizedBox(width:3),
        Text(read?'Dibaca':delivered?'Diterima':'Terkirim',
         style:TextStyle(fontSize:9.5,fontWeight:FontWeight.w700,
          color:read?const Color(0xff139a4a):V6.secondary)),
@@ -326,7 +324,7 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
      child:const Icon(Icons.chat_bubble_outline_rounded,color:Colors.white,size:21)),
     const SizedBox(width:10),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Text(widget.title,style:const TextStyle(color:Colors.white,
+     Text(widget.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,
       fontWeight:FontWeight.w900,fontSize:15)),
      const SizedBox(height:3),
      const Text('Komunikasi langsung dengan petugas kelurahan',
@@ -365,7 +363,7 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
     IconButton(key:const Key('chat_attach'),tooltip:'Foto Galeri / Kamera',
       onPressed:sending?null:attach,
       icon:const Icon(Icons.add_photo_alternate_outlined,color:V6.blue)),
-    Expanded(child:TextField(controller:input,minLines:1,maxLines:4,
+    Expanded(child:TextField(controller:input,minLines:1,maxLines:3,
       decoration:const InputDecoration(isDense:true,
        hintText:'Tulis pesan atau kirim foto…',border:OutlineInputBorder()))),
     IconButton(key:const Key('chat_send'),tooltip:'Kirim',

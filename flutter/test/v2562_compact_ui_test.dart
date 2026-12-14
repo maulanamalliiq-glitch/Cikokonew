@@ -75,4 +75,35 @@ void main() {
   expect(opened?['title'],'Layanan Terhubung Resmi');
  });
 
+ testWidgets('home controls fit a narrow phone with enlarged text', (tester) async {
+  await tester.binding.setSurfaceSize(const Size(320, 640));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  String? destination;
+
+  await tester.pumpWidget(MaterialApp(
+   builder:(context,child)=>MediaQuery(
+    data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(2)),
+    child:child!,
+   ),
+   home:Scaffold(
+    body:ListView(padding:const EdgeInsets.all(14),children:[
+     V6Hero(onServices:()=>destination='Layanan Online',onAbout:(){}),
+     V6QuickActions(navigate:(_){}),
+     V6IntegratedServiceGrid(
+      entries:const [{'title':'Pelayanan Administrasi Kependudukan'}],
+      onOpen:(_){},
+     ),
+     V6CitizenServices(navigate:(_){}),
+    ]),
+    bottomNavigationBar:V6BottomNavigation(selected:2,onSelected:(_){}),
+   ),
+  ));
+
+  expect(tester.takeException(),isNull);
+  await tester.tap(find.text('Ajukan Layanan  →'));
+  expect(destination,'Layanan Online');
+  await tester.scrollUntilVisible(find.text('Surat Ahli Waris'),100,
+   scrollable:find.byType(Scrollable).first);
+  expect(tester.takeException(),isNull);
+ });
 }

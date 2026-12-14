@@ -178,7 +178,7 @@ class V6NewsCarousel extends StatelessWidget {
             style: TextStyle(color: V6.secondary, fontSize: 11.5))),
       if (rows.isNotEmpty)
         SizedBox(
-          height: 230,
+          height: 164 + MediaQuery.textScalerOf(context).scale(60),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: rows.length,
@@ -187,7 +187,7 @@ class V6NewsCarousel extends StatelessWidget {
               final item = rows[index];
               final url = api.media((item['image'] ?? '').toString());
               return SizedBox(
-                width: 218,
+                width: (MediaQuery.sizeOf(context).width - 28).clamp(0.0, 218.0).toDouble(),
                 child: Material(
                   color: Colors.white,
                   borderRadius: V6.radius(12),

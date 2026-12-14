@@ -70,8 +70,9 @@ class V6IntegratedServiceGrid extends StatelessWidget{
       shrinkWrap:true,
       physics:const NeverScrollableScrollPhysics(),
       itemCount:visible.length > 12 ? 12 : visible.length,
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
-       crossAxisCount:3,crossAxisSpacing:8,mainAxisSpacing:8,mainAxisExtent:88),
+      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+       crossAxisCount:3,crossAxisSpacing:8,mainAxisSpacing:8,
+       mainAxisExtent:65 + MediaQuery.textScalerOf(context).scale(24)),
       itemBuilder:(ctx,i){
        final service=visible[i];
        final title=(service['title']??'Layanan').toString();

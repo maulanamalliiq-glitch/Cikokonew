@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'cikoko_design_tokens.dart';
 import 'role_catalog.dart';
 import 'cikoko_home_sections.dart';
 import 'cikoko_home_extra.dart';
@@ -11,13 +12,13 @@ import 'cikoko_sdui_2620.dart';
 /// Single design vocabulary based on the supplied Cikoko Smart V4 16-screen showcase.
 /// Keep server values and permissions as the source of truth: no demo reports or fake service data.
 abstract final class V6 {
- static const ink=Color(0xFF0C1A48);
+ static const ink=CikokoDesign.ink;
  static const blue=Color(0xFF0967E7);
  static const blueDark=Color(0xFF054BA8);
  static const pale=Color(0xFFE9F3FF);
- static const background=Color(0xFFF8FBFF);
- static const border=Color(0xFFE0EAF5);
- static const secondary=Color(0xFF61748C);
+ static const background=CikokoDesign.paper;
+ static const border=CikokoDesign.line;
+ static const secondary=CikokoDesign.muted;
  static const green=Color(0xFF159A58);
  static const amber=Color(0xFFDE8B16);
  static const red=Color(0xFFE34B5A);
@@ -28,19 +29,37 @@ abstract final class V6 {
 class V6PageHeader extends StatelessWidget {
  final String title,description; final IconData? icon;
  const V6PageHeader({super.key,required this.title,required this.description,this.icon});
- @override Widget build(BuildContext context)=>Padding(
-  padding:const EdgeInsets.fromLTRB(0,4,0,15),
-  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Row(children:[
-    if(icon!=null)...[
-      Container(height:33,width:33,decoration:BoxDecoration(color:V6.pale,borderRadius:V6.radius(9)),
-        child:Icon(icon,color:V6.blue,size:20)),const SizedBox(width:9)],
-    Expanded(child:Text(title,style:const TextStyle(fontSize:19,color:V6.ink,
-      fontWeight:FontWeight.w800,letterSpacing:-.4))),
-   ]),
-   const SizedBox(height:5),
-   Text(description,style:const TextStyle(color:V6.secondary,fontSize:11.5,height:1.4)),
-  ]));
+ @override
+ Widget build(BuildContext context) {
+  final colors=Theme.of(context).colorScheme;
+  return Padding(
+   padding:const EdgeInsets.only(bottom:14),
+   child:Container(
+    width:double.infinity,
+    padding:const EdgeInsets.all(16),
+    decoration:BoxDecoration(
+     gradient:LinearGradient(colors:[colors.primary,colors.secondary]),
+     borderRadius:V6.radius(16),
+     boxShadow:const [V6.shadow]),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[
+      if(icon!=null)...[
+       Container(height:36,width:36,
+        decoration:BoxDecoration(color:const Color(0x24FFFFFF),borderRadius:V6.radius(10)),
+        child:Icon(icon,color:Colors.white,size:21)),
+       const SizedBox(width:10),
+      ],
+      Expanded(child:Text(title,style:const TextStyle(fontSize:21,color:Colors.white,
+        fontWeight:FontWeight.w800,letterSpacing:-.4))),
+     ]),
+     if(description.isNotEmpty)...[
+      const SizedBox(height:7),
+      Text(description,style:const TextStyle(color:Colors.white,fontSize:12,height:1.4)),
+     ],
+    ]),
+   ),
+  );
+ }
 }
 
 class V6Section extends StatelessWidget{
@@ -115,6 +134,7 @@ class V6BottomNavigation extends StatelessWidget {
  const V6BottomNavigation({super.key,required this.selected,required this.onSelected});
  @override Widget build(BuildContext context) {
   // The five v2562 destinations are fixed; Beranda stays centered and prominent.
+  final colors=Theme.of(context).colorScheme;
   const tabs=[
    ('Layanan',Icons.widgets_outlined,Icons.widgets_rounded),
    ('Inovasi',Icons.auto_awesome_outlined,Icons.auto_awesome_rounded),
@@ -123,7 +143,8 @@ class V6BottomNavigation extends StatelessWidget {
    ('Profil',Icons.person_outline,Icons.person_rounded),
   ];
   return SafeArea(top:false,child:Container(
-    height:70,
+    height:70 + (MediaQuery.textScalerOf(context).scale(12) - 12)
+        .clamp(0.0, double.infinity).toDouble(),
     decoration:const BoxDecoration(color:Colors.white,border:Border(top:BorderSide(color:V6.border)),
       boxShadow:[BoxShadow(color:Color(0x0A0C2455),blurRadius:12,offset:Offset(0,-3))]),
     child:Row(children:[
@@ -133,16 +154,16 @@ class V6BottomNavigation extends StatelessWidget {
        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Container(width:i==2?54:43,height:i==2?42:32,
          decoration:BoxDecoration(
-           color:i==2?V6.blue:(selected==i?V6.pale:Colors.transparent),
+           color:i==2?colors.primary:(selected==i?colors.primaryContainer:Colors.transparent),
            borderRadius:V6.radius(i==2?21:12),
            boxShadow:i==2?const [BoxShadow(color:Color(0x330B65C2),blurRadius:10,offset:Offset(0,3))]:null),
          alignment:Alignment.center,
          child:Icon(selected==i?tabs[i].$3:tabs[i].$2,
-           size:i==2?26:21,color:i==2?Colors.white:(selected==i?V6.blue:V6.secondary))),
+           size:i==2?26:21,color:i==2?Colors.white:(selected==i?colors.primary:V6.secondary))),
         const SizedBox(height:4),
         Text(tabs[i].$1,maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(fontSize:i==2?11.5:(i==4?9:10.2),
-            color:selected==i?V6.blue:V6.ink,
+            color:selected==i?colors.primary:V6.ink,
             fontWeight:selected==i?FontWeight.w800:FontWeight.w600)),
        ])),
      )),
@@ -162,12 +183,12 @@ class V6Hero extends StatelessWidget{
 
  @override Widget build(BuildContext context)=>Container(
   key:const Key('v2562_compact_hero'),
-  height:179,clipBehavior:Clip.antiAlias,
+  width:double.infinity,clipBehavior:Clip.antiAlias,
   decoration:BoxDecoration(
     borderRadius:V6.radius(17),
     gradient:const LinearGradient(
       begin:Alignment.topLeft,end:Alignment.bottomRight,
-      colors:[Color(0xFF063C90),Color(0xFF0969DE),Color(0xFF16A1F7)]),
+      colors:[Color(0xFF102655),Color(0xFF164BBF),Color(0xFF135679)]),
     boxShadow:const [BoxShadow(color:Color(0x240B66BD),blurRadius:17,offset:Offset(0,7))]),
   child:Stack(children:[
    const Positioned(left:0,right:0,bottom:0,
@@ -185,8 +206,8 @@ class V6Hero extends StatelessWidget{
      decoration:BoxDecoration(gradient:LinearGradient(colors:[
        Color(0x00096CDE),Color(0xFF096BDF)],begin:Alignment.centerRight,
        end:Alignment.centerLeft)))),
-   Positioned(left:15,right:115,top:13,bottom:13,child:Column(
-     crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Padding(padding:const EdgeInsets.fromLTRB(16,16,112,16),child:Column(
+     mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Cikoko Smart',maxLines:1,overflow:TextOverflow.ellipsis,
         style:TextStyle(fontWeight:FontWeight.w900,color:Colors.white,fontSize:16.5)),
       const SizedBox(height:4),
@@ -198,18 +219,17 @@ class V6Hero extends StatelessWidget{
       const Text('Kecamatan Pancoran · Jakarta Selatan',
         maxLines:2,overflow:TextOverflow.ellipsis,
         style:TextStyle(color:Color(0xFFE5F4FF),fontSize:9.1,height:1.2)),
-      const Spacer(),
-      SizedBox(height:31,child:FilledButton(
+      const SizedBox(height:12),
+      FilledButton(
         onPressed:onServices,
         style:FilledButton.styleFrom(
           backgroundColor:Colors.white,foregroundColor:V6.blueDark,
           padding:const EdgeInsets.symmetric(horizontal:11),
           shape:RoundedRectangleBorder(borderRadius:V6.radius(9))),
         child:const Text('Ajukan Layanan  →',
-          style:TextStyle(fontWeight:FontWeight.w900,fontSize:9.7)))),
+          style:TextStyle(fontWeight:FontWeight.w900,fontSize:11))),
       const SizedBox(height:5),
       InkWell(onTap:onAbout,child:const Text('Lihat Profil Kelurahan  →',
-        maxLines:1,overflow:TextOverflow.ellipsis,
         style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700,
           fontSize:9.1))),
      ])),
@@ -240,7 +260,7 @@ class V6QuickActions extends StatelessWidget{
          onTap:()=>navigate(actions[i].$2),
          borderRadius:V6.radius(13),
          child:Ink(
-          height:84,
+          height:54 + MediaQuery.textScalerOf(context).scale(30),
           decoration:BoxDecoration(borderRadius:V6.radius(13),
            gradient:LinearGradient(
              begin:Alignment.topLeft,end:Alignment.bottomRight,
@@ -350,9 +370,10 @@ class V6CitizenServices extends StatelessWidget{
   return Column(children:[
    V6Section(title:'Layanan Masyarakat',action:'Lihat Semua',
      onAction:()=>navigate('Layanan Online')),
-   GridView.count(crossAxisCount:2,shrinkWrap:true,
-    physics:const NeverScrollableScrollPhysics(),childAspectRatio:1.69,
-    crossAxisSpacing:9,mainAxisSpacing:9,
+   GridView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+    gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+     crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,
+     mainAxisExtent:50 + MediaQuery.textScalerOf(context).scale(25)),
     children:[
      for(final e in entries)Material(color:Colors.white,
        borderRadius:V6.radius(12),child:InkWell(
@@ -556,9 +577,10 @@ class V6AdminHome extends StatelessWidget {
    const BankSampahAnnualHome2618(),
    const SizedBox(height:14),
    const V6Section(title:'Ringkasan Pelayanan'),
-   GridView.count(crossAxisCount:2,childAspectRatio:1.82,
-    shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-    crossAxisSpacing:9,mainAxisSpacing:9,
+   GridView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+    gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+     crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,
+     mainAxisExtent:30 + MediaQuery.textScalerOf(context).scale(44)),
     children:[
      for(final d in [
       ('Surat Masuk',counts?['masuk'],V6.blue,Icons.description_outlined),
@@ -571,16 +593,17 @@ class V6AdminHome extends StatelessWidget {
          crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(d.$1,maxLines:1,overflow:TextOverflow.ellipsis,
              style:const TextStyle(fontSize:10,color:V6.secondary)),
-          Text(d.$2?.toString()??'—',style:TextStyle(fontSize:21,
+          Text(d.$2?.toString()??'—',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:21,
             fontWeight:FontWeight.w900,color:d.$3)),
        ])),
      ])),
     ]),
    const SizedBox(height:17),
    const V6Section(title:'Menu Cepat'),
-   GridView.count(crossAxisCount:3,shrinkWrap:true,
-    physics:const NeverScrollableScrollPhysics(),
-    childAspectRatio:1.13,crossAxisSpacing:9,mainAxisSpacing:9,
+   GridView(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+    gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(
+     crossAxisCount:3,crossAxisSpacing:9,mainAxisSpacing:9,
+     mainAxisExtent:51 + MediaQuery.textScalerOf(context).scale(28)),
     children:[
      for(final item in actions)
        if(item.$2=='Laporan Terpadu'||allowed.contains(item.$2))
