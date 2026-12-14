@@ -69,8 +69,10 @@ abstract final class CikokoBankSampahApi2610 {
     return parts[2] + '/' + parts[1] + '/' + parts[0];
   }
 
+  static const personalRoles = {'warga', 'pjlp', 'pppk'};
+
   static const supportedRoles = <String>[
-    'pjlp', 'pppk', 'asn', 'lurah', 'admin', 'admin_kelurahan'
+    'warga', 'pjlp', 'pppk', 'asn', 'lurah', 'admin', 'admin_kelurahan'
   ];
 }
 
@@ -87,12 +89,20 @@ class _BankSampahProfileSummary2610State extends State<BankSampahProfileSummary2
   late Future<Map<String, dynamic>> pending;
   @override
   void initState() { super.initState(); reload(); }
-  void reload() => pending = CikokoBankSampahApi2610.call(
-    widget.api, 'summary', query: {'year': DateTime.now().year.toString()}
-  );
+  void reload() => pending = loadSummary();
+
+  Future<Map<String, dynamic>> loadSummary() async {
+    if (widget.api.profile?['role'] == 'warga') {
+      final access = await CikokoBankSampahApi2610.call(widget.api, 'status');
+      if (access['is_member'] != true) return {'is_member': false};
+    }
+    return CikokoBankSampahApi2610.call(widget.api, 'summary',
+      query: {'year': DateTime.now().year.toString()});
+  }
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
     future: pending, builder: (context, result) {
+      if (result.data?['is_member'] == false) return const SizedBox.shrink();
       final totals = result.data?['totals'] is Map
           ? Map<String, dynamic>.from(result.data!['totals'] as Map)
           : <String, dynamic>{};
@@ -152,7 +162,7 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
   Map<String, dynamic> personalEntries = {};
   String personalEntriesError = '';
   Map<String, dynamic> selectedSession = {};
-  Map<String, dynamic> archive2026 = {};
+  Map<String, dynamic> archiveDataByYear = {};
   int? sessionId;
 
   bool get canManage => permissions['can_manage'] == true;
@@ -198,10 +208,11 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
           CikokoBankSampahApi2610.call(widget.api, 'members'),
         ]);
         dash = responses[0]; annualData = responses[1]; membersData = responses[2];
-        if(year==2026 && access['can_manage']==true){
+        if(const {2024,2025,2026}.contains(year) && access['can_manage']==true){
           try{
             archiveData=await CikokoBankSampahApi2610.call(
-              widget.api,'archive_2026');
+              widget.api,year==2026?'archive_2026':'archive_historical',
+              query:year==2026?null:{'year':year.toString()});
           }catch(_){
             // Other Bank Sampah features remain usable if the
             // historical archive endpoint is not installed yet.
@@ -219,7 +230,8 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
         }
       }
       final memberRole=(widget.api.profile?['role']??'').toString();
-      if(memberRole=='pjlp'||memberRole=='pppk'){
+      if(CikokoBankSampahApi2610.personalRoles.contains(memberRole) &&
+          (memberRole!='warga'||access['is_member']==true)){
         myData=await CikokoBankSampahApi2610.call(widget.api,'summary',
           query:{'year':year.toString()});
         try {
@@ -236,7 +248,7 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
         members = membersData; summary = myData;
         personalEntries = personalData; personalEntriesError = myDetailsError;
         selectedSession = sessionData;
-        archive2026 = archiveData;
+        archiveDataByYear = archiveData;
         sessionId = nextSession; loading = false;
       });
     } catch (e) {
@@ -484,29 +496,32 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
     final data=result['totals'] is Map
       ? Map<String,dynamic>.from(result['totals'] as Map)
       : <String,dynamic>{};
-    Widget metric(IconData icon,String label,String value)=>Expanded(
-      child:Container(
-        padding:const EdgeInsets.all(12),
-        decoration:BoxDecoration(
-          color:const Color(0xffeef8f0),
-          borderRadius:BorderRadius.circular(13)),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Icon(icon,color:const Color(0xff218541),size:24),
-          const SizedBox(height:4),
-          Text(label,style:const TextStyle(fontSize:11.2,color:Color(0xff335342))),
-          const SizedBox(height:3),
-          Text(value,style:const TextStyle(fontSize:16.5,
-            fontWeight:FontWeight.w800,color:Color(0xff153e69))),
+    final colors = Theme.of(context).colorScheme;
+    Widget metric(IconData icon, String label, String value) => Card(
+      color: colors.primaryContainer,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: colors.primary),
+          const SizedBox(height: 4),
+          Text(label),
+          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         ]),
       ),
     );
-    return Row(children:[
-      metric(Icons.scale_outlined,'Total Kg',
-        CikokoBankSampahApi2610.kilos(data['weight_kg'])+' Kg'),
-      const SizedBox(width:9),
-      metric(Icons.monetization_on_outlined,'Total Rupiah',
-        'Rp '+CikokoBankSampahApi2610.money(data['amount_rp'])),
-    ]);
+    final weight = metric(Icons.scale_outlined, 'Total berat',
+      '${CikokoBankSampahApi2610.kilos(data['weight_kg'])} kg');
+    final amount = metric(Icons.payments_outlined, 'Total nilai',
+      'Rp ${CikokoBankSampahApi2610.money(data['amount_rp'])}');
+    return LayoutBuilder(builder: (context, limits) {
+      final minWidth = MediaQuery.textScalerOf(context).scale(150);
+      return Wrap(spacing: 9, runSpacing: 9, children: [
+        for (final card in [weight, amount])
+          SizedBox(width: limits.maxWidth < minWidth * 2 + 9
+            ? limits.maxWidth : (limits.maxWidth - 9) / 2, child: card),
+      ]);
+    });
   }
 
   Widget sessionPanel() {
@@ -525,8 +540,8 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
               const Row(children:[
                 Icon(Icons.settings_suggest_outlined,color:Color(0xff12548b)),
                 SizedBox(width:8),
-                Text('Pengaturan Jadwal Penimbangan',
-                  style:TextStyle(fontSize:13.5,fontWeight:FontWeight.w800)),
+                Expanded(child: Text('Pengaturan Jadwal Penimbangan',
+                  style:TextStyle(fontSize:13.5,fontWeight:FontWeight.w800))),
               ]),
               const SizedBox(height:6),
               const Text('Jadwal awal Minggu ke-2 dan ke-4. '
@@ -596,14 +611,20 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
   }
 
   Widget membersPanel() {
-    final users = records(members, 'items');
+    final users = records(members, 'items')
+        .where((u) => u['role'] != 'warga' || u['is_member'] == true);
     if (!canManage) return const SizedBox.shrink();
     final officers = users.where((u) => u['is_officer'] == true).length;
     return ExpansionTile(
       title: const Text('Kelola Anggota dan Petugas Bank Sampah'),
       subtitle: Text('Petugas aktif: ' + officers.toString() +
-        '/5. Pilih 4–5 petugas dari PJLP atau PPPK. Semua PJLP/PPPK bisa menjadi anggota.'),
+        '/5. Warga dapat didaftarkan sebagai anggota. Petugas dipilih dari PJLP atau PPPK.'),
       children: [
+        ListTile(
+          leading: const Icon(Icons.person_add_outlined),
+          title: const Text('Daftarkan akun warga'),
+          onTap: registerResident,
+        ),
         const Padding(padding: EdgeInsets.all(12), child: Text(
           'Menghapus keanggotaan hanya menonaktifkan daftar Bank Sampah. '
           'Akun pegawai dan hasil timbang sebelumnya tetap tersimpan.')),
@@ -647,78 +668,125 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
   }
 
 
-  Future<void> verifyArchiveMember(Map<String,dynamic> source) async {
-    if(!canManage)return;
-    final candidateAccounts=records(members,'items')
-      .where((u)=>u['role']=='pjlp'||u['role']=='pppk').toList();
-    if(candidateAccounts.isEmpty){
-      message('Belum ada akun PJLP atau PPPK untuk dicocokkan.');return;
-    }
+  Future<String?> chooseBankAccount({
+    required String title,
+    required String description,
+    required List<Map<String, dynamic>> candidates,
+  }) {
+    String search = '';
     String? chosen;
-    final approved=await showDialog<String>(context:context,builder:(dialog)=>
-      StatefulBuilder(builder:(dialog,setDialog)=>AlertDialog(
-        title:const Text('Verifikasi Nama Excel 2026'),
-        content:Column(mainAxisSize:MainAxisSize.min,
-          crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('Nama pada Excel: '+source['source_member_name'].toString(),
-            style:const TextStyle(fontWeight:FontWeight.bold)),
-          const SizedBox(height:9),
-          const Text('Pilih akun sebenarnya. Pastikan identitas pegawai '
-            'sama; jika belum pasti, jangan tautkan.',
-            style:TextStyle(fontSize:12,color:Colors.blueGrey)),
-          const SizedBox(height:10),
-          DropdownButtonFormField<String>(
-            isExpanded:true,initialValue:chosen,
-            decoration:const InputDecoration(
-              labelText:'Akun PJLP/PPPK',border:OutlineInputBorder()),
-            items:[
-              for(final user in candidateAccounts)
-                DropdownMenuItem<String>(
-                  value:user['id'].toString(),
-                  child:Text(user['name'].toString()+' · '+
-                    user['role'].toString().toUpperCase(),
-                    overflow:TextOverflow.ellipsis)),
-            ],
-            onChanged:(value)=>setDialog(()=>chosen=value),
+    return showDialog<String>(context: context, builder: (context) =>
+      StatefulBuilder(builder: (context, setDialog) {
+        final matches = candidates.where((account) =>
+          '${account['name']} ${account['username'] ?? ''} ${account['role']}'
+              .toLowerCase().contains(search)).toList();
+        return AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: 480,
+            height: MediaQuery.sizeOf(context).height * .43,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(description),
+              const SizedBox(height: 8),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Cari nama atau username', prefixIcon: Icon(Icons.search)),
+                onChanged: (value) => setDialog(() {
+                  search = value.trim().toLowerCase();
+                  chosen = null;
+                }),
+              ),
+              const SizedBox(height: 6),
+              Expanded(child: matches.isEmpty
+                ? const Center(child: Text('Tidak ada akun yang cocok.'))
+                : ListView.builder(
+                  itemCount: matches.length,
+                  itemBuilder: (context, index) {
+                    final account = matches[index];
+                    final id = account['id'].toString();
+                    return ListTile(
+                      selected: chosen == id,
+                      title: Text(account['name'].toString()),
+                      subtitle: Text('${account['role']} · ${account['username'] ?? ''}'),
+                      trailing: chosen == id ? const Icon(Icons.check) : null,
+                      onTap: () => setDialog(() => chosen = id),
+                    );
+                  },
+                )),
+            ]),
           ),
-        ]),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(dialog),
-            child:const Text('Batalkan')),
-          FilledButton(onPressed:chosen==null?null:
-            ()=>Navigator.pop(dialog,chosen),
-            child:const Text('Verifikasi & Tautkan')),
-        ],
-      )));
-    if(approved==null||!mounted)return;
-    await act('archive_link_set',{
-      'source_member_name':source['source_member_name'],
-      'member_user_id':approved,
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+            FilledButton(
+              onPressed: chosen == null ? null : () => Navigator.pop(context, chosen),
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      }));
+  }
+
+  Future<void> registerResident() async {
+    if (!canManage) return;
+    final chosen = await chooseBankAccount(
+      title: 'Daftarkan akun warga',
+      description: 'Pilih akun Cikoko Smart yang akan diaktifkan sebagai anggota.',
+      candidates: records(members, 'items').where((user) =>
+        user['role'] == 'warga' && user['active'] == true &&
+        user['is_member'] != true).toList(),
+    );
+    if (chosen == null || !mounted) return;
+    await act('member_set', {'user_id': chosen, 'active': true});
+  }
+
+  Future<void> verifyArchiveMember(Map<String, dynamic> source) async {
+    if (!canManage) return;
+    final chosen = await chooseBankAccount(
+      title: 'Tautkan data Bank Sampah',
+      description: 'Nama arsip: ${source['source_member_name']}. '
+          '${source['total_rows']} rincian akan tampil pada akun pilihan jika masuk rekap. '
+          'Pastikan pemilik arsip sama dengan pemilik akun.',
+      candidates: records(members, 'items').where((user) =>
+        user['active'] == true &&
+        CikokoBankSampahApi2610.personalRoles.contains(user['role'])).toList(),
+    );
+    if (chosen == null || !mounted) return;
+    await act('archive_link_set', {
+      'source_member_name': source['source_member_name'],
+      'member_user_id': chosen,
+      'year': year,
     });
   }
 
   Widget archiveMappingPanel(){
-    if(!canManage||year!=2026)return const SizedBox.shrink();
-    final mappings=records(archive2026,'member_mapping');
+    if(!canManage||!const {2024,2025,2026}.contains(year)) {
+      return const SizedBox.shrink();
+    }
+    final mappings=year==2026
+      ? records(archiveDataByYear,'member_mapping')
+      : records(archiveDataByYear,'names').map((row) => <String,dynamic>{
+          'source_member_name':row['source_member_name'],
+          'matched_user_id':row['user_id'],
+          'total_rows':row['entries'],
+        }).toList();
     if(mappings.isEmpty){
-      return const Card(child:ListTile(
-        leading:Icon(Icons.folder_outlined),
-        title:Text('Verifikasi arsip penimbangan 2026'),
-        subtitle:Text('Belum ada data arsip 2026 yang bisa diverifikasi. '
-          'Pastikan SQL impor sudah dimasukkan melalui phpMyAdmin.')));
+      return Card(child:ListTile(
+        leading:const Icon(Icons.folder_outlined),
+        title:Text('Verifikasi arsip penimbangan $year'),
+        subtitle:Text('Belum ada data arsip $year yang bisa diverifikasi.')));
     }
     final unresolved=mappings.where((m)=>m['matched_user_id']==null).toList();
     return ExpansionTile(
       key:const Key('bank_sampah_archive_map_2617'),
-      title:const Text('Verifikasi Nama Arsip Excel 2026'),
+      title:Text('Verifikasi Nama Arsip Excel $year'),
       subtitle:Text(unresolved.isEmpty
-        ?'Semua nama telah cocok dengan akun PJLP/PPPK.'
+        ?'Semua nama telah cocok dengan akun.'
         :unresolved.length.toString()+
           ' nama belum cocok dengan akun; perlu pemeriksaan Admin.'),
       children:[
         const Padding(padding:EdgeInsets.symmetric(horizontal:14,vertical:7),
           child:Text('Nama lengkap yang cocok secara unik dihitung otomatis. '
-            'Hanya nama yang belum cocok ditautkan manual oleh Admin. '
+            'Admin Utama dapat menautkan nama yang belum cocok ke akun warga atau pegawai. '
             'Tidak mengubah nama, akun, atau rincian Excel.',
             style:TextStyle(fontSize:11.3,color:Colors.blueGrey))),
         for(final source in unresolved)
@@ -740,7 +808,7 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
     return ExpansionTile(
       initiallyExpanded: true,
       title: Text('Rekap Tahunan · ' + year.toString()),
-      subtitle: const Text('Total, per bulan, dan per pegawai'),
+      subtitle: const Text('Total, per bulan, dan per anggota'),
       childrenPadding: const EdgeInsets.all(8),
       children: [
         totalsCard(annual, 'Total Tahunan Bank Sampah Cikoko'),
@@ -753,7 +821,7 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
         for (final m in months) ListTile(
           dense: true,
           title: Text(m['month'].toString()),
-          trailing: Text(CikokoBankSampahApi2610.heading(
+          subtitle: Text(CikokoBankSampahApi2610.heading(
             Map<String, dynamic>.from(m['totals'] as Map))),
         ),
         const Divider(),
@@ -773,23 +841,37 @@ class _BankSampahPage2610State extends State<BankSampahPage2610> {
   Widget build(BuildContext context) {
     final role = (widget.api.profile?['role'] ?? '').toString();
     if (!CikokoBankSampahApi2610.supportedRoles.contains(role)) {
-      return const Center(child: Text('Bank Sampah hanya untuk pegawai dan Admin.'));
+      return const Center(child: Text('Akun ini tidak memiliki akses ke Bank Sampah.'));
     }
     return RefreshIndicator(
       onRefresh: refresh,
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('BANK SAMPAH CIKOKO',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-        const Text('Kelurahan Cikoko · Penimbangan berkala dan rekap tahunan',
-          style: TextStyle(color: Colors.blueGrey)),
-        yearChooser(),
+        Card(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.recycling_outlined, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 8),
+              Text('Bank Sampah Cikoko', style: Theme.of(context).textTheme.titleLarge),
+              const Text('Penimbangan, keanggotaan, dan rekap tahunan'),
+              yearChooser(),
+            ]),
+          ),
+        ),
         if (loading) const LinearProgressIndicator(),
         if (error.isNotEmpty) Card(child: ListTile(
           title: const Text('Data belum dapat dimuat'),
           subtitle: Text(error),
           trailing: IconButton(onPressed: refresh, icon: const Icon(Icons.refresh)))),
         if (!loading && error.isEmpty) ...[
-          if (role=='pjlp'||role=='pppk') mySummary(),
+          if (CikokoBankSampahApi2610.personalRoles.contains(role) &&
+              (role!='warga'||permissions['is_member']==true)) mySummary(),
+          if (role=='warga'&&permissions['is_member']!=true)
+            const Card(child: ListTile(
+              title: Text('Akun warga belum terdaftar'),
+              subtitle: Text('Hubungi Admin Utama untuk mendaftar atau menautkan arsip Anda.'),
+            )),
           if (canSeeAll) ...[
             if (canInput) const Card(child: Padding(padding: EdgeInsets.all(12),
               child: Text('Petugas PJLP/PPPK: isikan jenis barang dan hasil timbang. '

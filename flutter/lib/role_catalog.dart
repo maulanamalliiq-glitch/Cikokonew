@@ -107,7 +107,7 @@ const roleMenus = <String,List<String>>{
  'pkk':['dasawisma','history','announcements'],
  'posyandu':['posyandu','kegiatan','history','news','announcements'],
  'ppsu':['leave_ppsu','ppsu','bakti','kegiatan','history','news','announcements'],
- 'warga':['surat_pengantar','services','waris','waris_requirements','jumantik','history','news','announcements','gallery'],
+ 'warga':['bank_sampah','surat_pengantar','services','waris','waris_requirements','jumantik','history','news','announcements','gallery'],
 };
 /// Permissions controlled by Super Admin unlock the matching mobile menu,
 /// even if the original role menu did not contain that feature.
@@ -130,6 +130,7 @@ const capabilityMenuBindings = <String,List<String>>{
 };
 List<RoleFeature> modulesForRole(String role, Map<String,bool> caps) {
  final names=<String>{...(roleMenus[role]??roleMenus['warga']!)};
+ if(!roleMenus.containsKey(role))names.remove('bank_sampah');
  if(role!='admin'&&role!='admin_kelurahan')names.add('jumantik');
  if(role=='jumantik_rt'||role=='jumantik_rw')names.add('jumantik_rt_rw');
  names.add('jumantik_news');

@@ -263,7 +263,7 @@ class _CivicProfileState extends State<CivicProfilePage>{
          color:Colors.white,size:22)),
      ]),
     ])),
-   if(role=='pjlp'||role=='pppk') BankSampahProfileSummary2610(
+   if(CikokoBankSampahApi2610.personalRoles.contains(role)) BankSampahProfileSummary2610(
      api:widget.api,onOpen:()=>widget.onNavigate?.call('Bank Sampah Cikoko')),
    const SizedBox(height:18),
    if(!editing)...[

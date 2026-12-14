@@ -612,7 +612,7 @@ class _HomeState extends State<HomePage> {
     case 'Bank Sampah Cikoko':
       return CikokoBankSampahApi2610.supportedRoles.contains(role)
         ?BankSampahPage2610(api:api)
-        :const Center(child:Text('Bank Sampah hanya untuk PJLP, PPPK, ASN dan Admin.'));
+        :const Center(child:Text('Akun ini tidak memiliki akses ke Bank Sampah.'));
     case 'Kinerja PPPK':
       return role=='pppk' || role=='admin' || role=='admin_kelurahan'
         ? CikokoPppkPerformancePage(api:api,role:role)

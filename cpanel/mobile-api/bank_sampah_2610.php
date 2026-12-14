@@ -19,6 +19,13 @@ require_once __DIR__.'/bootstrap.php';
 const CKBS_PREFIX='mobile_bank_sampah_';
 const CKBS_ROLE_VIEW=['admin','admin_kelurahan','asn','lurah'];
 const CKBS_ROLE_MEMBER=['pjlp','pppk'];
+const CKBS_ROLE_ACCOUNT=['pjlp','pppk','warga'];
+
+function ckbs_active_member(PDO $db,string $uid):bool {
+    $query=$db->prepare('SELECT active FROM mobile_bank_sampah_members_2610 WHERE user_id=?');
+    $query->execute([$uid]);
+    return (string)$query->fetchColumn()==='1';
+}
 
 function ckbs_schema(PDO $db):void {
     static $done=false;if($done)return;
@@ -108,6 +115,12 @@ function ckbs_schema(PDO $db):void {
         INDEX idx_archive_member_id (user_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
     ];
+    $tables[]='CREATE TABLE IF NOT EXISTS mobile_bank_sampah_archive_member_links_2425 (
+      source_member_name VARCHAR(255) NOT NULL PRIMARY KEY,
+      user_id VARCHAR(80) NOT NULL,verified_by VARCHAR(80) NOT NULL,
+      verified_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_bank2425_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     foreach($tables as $sql)$db->exec($sql);
     $db->exec('INSERT IGNORE INTO mobile_bank_sampah_config_2610
        (id,cadence,anchor_month,members_initialized) VALUES (1,"twice_monthly",1,0)');
@@ -120,7 +133,8 @@ function ckbs_users():array {
         if(!is_array($r)||!isset($r['id']))continue;
         $out[(string)$r['id']]=[
          'id'=>(string)$r['id'],'name'=>(string)($r['name']??''),
-         'role'=>(string)($r['role']??''),'active'=>!empty($r['active'])
+         'role'=>(string)($r['role']??''),'active'=>!empty($r['active']),
+         'username'=>(string)($r['username']??'')
         ];
     }
     return $out;
@@ -232,7 +246,7 @@ function ckbs_archive_identity_map(PDO $db,array $users):array {
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row){
         $id=(string)$row['user_id'];
         if(isset($users[$id]) &&
-           in_array((string)$users[$id]['role'],CKBS_ROLE_MEMBER,true)){
+           in_array((string)$users[$id]['role'],CKBS_ROLE_ACCOUNT,true)){
             $manual[(string)$row['source_member_name']]=$id;
         }
     }
@@ -270,6 +284,31 @@ function ckbs_archive_confirmed_rows(PDO $db):array {
          )
        ORDER BY a.session_date DESC,a.source_row DESC LIMIT 6000')
        ->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Read-only historical Excel archive 2024/2025; no modification of live 2026 data.
+function ckbs_old_archive_rows(PDO $db,int $year):array {
+    if(!in_array($year,[2024,2025],true))return [];
+    $q=$db->prepare('SELECT a.id,a.tanggal AS session_date,a.nama_arsip AS source_member_name,
+      a.nama_barang AS item_name,a.berat_kg AS weight_kg,a.jumlah_rp AS amount_rp,
+      a.source_sheet,a.source_row,l.user_id AS linked_user_id
+      FROM bank_sampah_arsip_import a
+      LEFT JOIN mobile_bank_sampah_archive_member_links_2425 l
+        ON l.source_member_name=a.nama_arsip
+      WHERE a.tanggal>=? AND a.tanggal<?
+        AND NOT EXISTS(SELECT 1 FROM mobile_bank_sampah_sessions_2610 s
+          JOIN mobile_bank_sampah_entries_2610 e ON e.session_id=s.id AND e.voided_at IS NULL
+          WHERE s.session_date=a.tanggal)
+      ORDER BY a.tanggal DESC,a.id DESC LIMIT 6000');
+    $q->execute([$year.'-01-01',($year+1).'-01-01']);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+function ckbs_old_archive_account(array $row,array $identity,array $users):?string {
+    $linked=(string)($row['linked_user_id']??'');
+    if($linked!=='' && isset($users[$linked]) && in_array((string)$users[$linked]['role'],CKBS_ROLE_ACCOUNT,true))return $linked;
+    // Existing 2026 admin-verified aliases are reusable; do not guess from abbreviated names.
+    $match=ckbs_archive_match_account((string)$row['source_member_name'],$identity);
+    return $match!==null&&in_array((string)$users[$match]['role'],CKBS_ROLE_MEMBER,true)?$match:null;
 }
 
 function ckbs_entries(PDO $db,int $year,array $users,?int $sessionId=null):array {
@@ -320,6 +359,22 @@ function ckbs_entries(PDO $db,int $year,array $users,?int $sessionId=null):array
             ];
         }
     }
+    if($sessionId===null && in_array($year,[2024,2025],true)){
+        $identity=ckbs_archive_identity_map($db,$users);
+        foreach(ckbs_old_archive_rows($db,$year) as $item){
+            $source=(string)$item['source_member_name'];
+            $realId=ckbs_old_archive_account($item,$identity,$users);
+            $name=$realId!==null?(string)$users[$realId]['name']:$source;
+            $result[]=['id'=>0,'session_id'=>0,
+              'member_user_id'=>$realId??('archive_old_'.substr(hash('sha256',$source),0,20)),
+              'member_name'=>$name,'source_member_name'=>$source,
+              'item_name'=>(string)$item['item_name'],'weight_kg'=>(string)$item['weight_kg'],
+              'amount_rp'=>(int)$item['amount_rp'],'session_date'=>(string)$item['session_date'],
+              'session_status'=>'closed','entered_by'=>'archive-2425','updated_at'=>null,
+              'source_sheet'=>(string)$item['source_sheet'],'source_row'=>(int)$item['source_row'],
+              'archive_historical'=>true];
+        }
+    }
     return $result;
 }
 /**
@@ -362,6 +417,16 @@ function ckbs_personal_entries(PDO $db,string $uid,int $year,array $users):array
             ];
         }
     }
+    if(in_array($year,[2024,2025],true)){
+        $identity=ckbs_archive_identity_map($db,$users);
+        foreach(ckbs_old_archive_rows($db,$year) as $entry){
+            if(ckbs_old_archive_account($entry,$identity,$users)!==$uid)continue;
+            $items[]=['session_date'=>(string)$entry['session_date'],
+              'item_name'=>(string)$entry['item_name'],'weight_kg'=>(string)$entry['weight_kg'],
+              'amount_rp'=>(int)$entry['amount_rp'],'source'=>'arsip_'. $year,
+              'session_status'=>'closed'];
+        }
+    }
     // Group chronological sessions; no off-account data is ever returned.
     usort($items,static function(array $a,array $b):int {
        return strcmp((string)$b['session_date'],(string)$a['session_date']);
@@ -379,7 +444,7 @@ function ckbs_totals(array $rows):array {
 $action=(string)($_GET['action']??'');
 $method=(string)($_SERVER['REQUEST_METHOD']??'GET');
 $methods=[
- 'public_activity'=>'GET','archive_2026'=>'GET','status'=>'GET','summary'=>'GET','personal_entries'=>'GET','dashboard'=>'GET','members'=>'GET','schedule'=>'GET',
+ 'public_activity'=>'GET','archive_historical'=>'GET','archive_2026'=>'GET','status'=>'GET','summary'=>'GET','personal_entries'=>'GET','dashboard'=>'GET','members'=>'GET','schedule'=>'GET',
  'session_entries'=>'GET','annual'=>'GET','annual_csv'=>'GET',
  'archive_link_set'=>'POST','member_set'=>'POST','officer_set'=>'POST','config_set'=>'POST',
  'session_create'=>'POST','session_submit'=>'POST','session_status'=>'POST','entry_save'=>'POST','entry_void'=>'POST'
@@ -414,21 +479,27 @@ if($action==='public_activity'){
     mobile_json(['ok'=>true,'items'=>$items]);
 }
 $actor=mobile_auth();
-ckbs_only_role($actor,['admin','admin_kelurahan','asn','lurah','pjlp','pppk']);
-$db=mobile_db();ckbs_schema($db);
-$users=ckbs_users();ckbs_member_init($db,$users);
+ckbs_only_role($actor,array_merge(CKBS_ROLE_VIEW,CKBS_ROLE_ACCOUNT));
 $uid=(string)$actor['user_id'];$role=(string)$actor['user_role'];
+if($role==='warga'&&!in_array($action,['status','summary','personal_entries'],true))
+    mobile_error('Akun warga hanya dapat melihat rincian Bank Sampah miliknya.',403);
+$db=mobile_db();ckbs_schema($db);
+$users=ckbs_users();
+if($role!=='warga')ckbs_member_init($db,$users);
 $full=ckbs_full_view($db,$actor);$admin=$role==='admin';
 if($action==='status'){
     $cfg=ckbs_config($db);
     mobile_json(['ok'=>true,'role'=>$role,'can_input'=>ckbs_officer($db,$actor),
       'can_view_full'=>$full,'can_manage'=>$admin,
+      'is_member'=>ckbs_active_member($db,$uid),
       'cadence'=>$cfg['cadence'],'anchor_month'=>(int)$cfg['anchor_month']]);
 }
 if($action==='summary'||$action==='personal_entries'){
     // Always derive the statement from authenticated user ID; never accept
     // a user ID from query strings, even for an Admin acting as a member.
-    ckbs_only_role($actor,CKBS_ROLE_MEMBER);
+    ckbs_only_role($actor,CKBS_ROLE_ACCOUNT);
+    if($role==='warga'&&!ckbs_active_member($db,$uid))
+        mobile_error('Akun warga belum terdaftar sebagai anggota Bank Sampah.',403);
     $year=ckbs_year($_GET['year']??date('Y'));
     $items=ckbs_personal_entries($db,$uid,$year,$users);
     $totals=ckbs_totals($items);
@@ -454,8 +525,9 @@ if($action==='members'){
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$officers[(string)$r['user_id']]=true;
     $rows=[];
     foreach($users as $u){
-        if(!in_array($u['role'],CKBS_ROLE_MEMBER,true))continue;
+        if(!in_array($u['role'],CKBS_ROLE_ACCOUNT,true))continue;
         if(!$admin && (!$u['active']||empty($members[$u['id']])))continue;
+        if(!$admin)unset($u['username']);
         $rows[]=$u+['is_member'=>!empty($members[$u['id']]),
                     'is_officer'=>!empty($officers[$u['id']])];
     }
@@ -523,6 +595,20 @@ if($action==='archive_2026'){
     }
     mobile_json($response);
 }
+if($action==='archive_historical'){
+    if(!$full)mobile_error('Tidak berwenang membaca arsip.',403);
+    $year=ckbs_year($_GET['year']??2025);
+    if(!in_array($year,[2024,2025],true))mobile_error('Arsip tersedia untuk 2024 dan 2025.',422);
+    $identity=ckbs_archive_identity_map($db,$users);
+    $rows=ckbs_old_archive_rows($db,$year);$names=[];
+    foreach($rows as $r){
+        $name=(string)$r['source_member_name'];
+        if(!isset($names[$name]))$names[$name]=['source_member_name'=>$name,'user_id'=>ckbs_old_archive_account($r,$identity,$users),'entries'=>0];
+        $names[$name]['entries']++;
+    }
+    mobile_json(['ok'=>true,'year'=>$year,'totals'=>ckbs_totals($rows),
+       'names'=>array_values($names),'items'=>$rows]);
+}
 if($action==='annual'||$action==='annual_csv'){
     if(!$full)mobile_error('Hanya petugas, ASN atau Admin dapat membaca rekap tahunan.',403);
     $year=ckbs_year($_GET['year']??date('Y'));
@@ -575,19 +661,64 @@ if($action==='archive_link_set'){
     // Links are auditable; never alter original Excel records or staff IDs.
     $source=mobile_text($b['source_member_name']??'',160);
     $memberId=mobile_text($b['member_user_id']??'',80);
-    if($source===''||$memberId==='')mobile_error('Pilih nama pada Excel dan akun pegawai.',422);
+    if($source===''||$memberId==='')mobile_error('Pilih nama pada Excel dan akun tujuan.',422);
     $target=$users[$memberId]??null;
-    if($target===null||!in_array((string)$target['role'],CKBS_ROLE_MEMBER,true))
-        mobile_error('Akun tujuan harus PJLP atau PPPK yang ada.',422);
-    $q=$db->prepare('SELECT 1 FROM mobile_bank_sampah_archive_entries_2026
-      WHERE source_member_name=? AND review_status="confirmed" LIMIT 1');
-    $q->execute([$source]);
-    if(!$q->fetchColumn())mobile_error('Nama dari arsip 2026 tidak ditemukan.',404);
-    $db->prepare('INSERT INTO mobile_bank_sampah_archive_member_links_2026
-         (source_member_name,user_id,verified_by) VALUES (?,?,?)
-         ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),
-           verified_by=VALUES(verified_by),verified_at=CURRENT_TIMESTAMP')
-       ->execute([$source,$memberId,$uid]);
+    if($target===null||!$target['active']||!in_array((string)$target['role'],CKBS_ROLE_ACCOUNT,true))
+        mobile_error('Pilih akun warga, PJLP atau PPPK yang aktif.',422);
+    $year=array_key_exists('year',$b)?ckbs_year($b['year']):null;
+    if($year!==null&&!in_array($year,[2024,2025,2026],true))
+        mobile_error('Penautan hanya tersedia untuk arsip 2024–2026.',422);
+    $db->beginTransaction();
+    try{
+        $db->query('SELECT id FROM mobile_bank_sampah_config_2610 WHERE id=1 FOR UPDATE')->fetch();
+        $tables=[];
+        if($year===null||$year===2026){
+            $q=$db->prepare('SELECT 1 FROM mobile_bank_sampah_archive_entries_2026
+                WHERE BINARY source_member_name=? AND review_status="confirmed" LIMIT 1');
+            $q->execute([$source]);
+            if($q->fetchColumn())$tables[]='mobile_bank_sampah_archive_member_links_2026';
+        }
+        if($year!==2026){
+            $firstYear=$year??2024;
+            $lastYear=$year===null?2026:$year+1;
+            $qOld=$db->prepare('SELECT 1 FROM bank_sampah_arsip_import
+                WHERE BINARY nama_arsip=? AND tanggal>=? AND tanggal<? LIMIT 1');
+            $qOld->execute([$source,$firstYear.'-01-01',$lastYear.'-01-01']);
+            if($qOld->fetchColumn())$tables[]='mobile_bank_sampah_archive_member_links_2425';
+        }
+        if(!$tables){
+            $db->rollBack();
+            mobile_error('Nama arsip tidak ditemukan.',404);
+        }
+        $identity=ckbs_archive_identity_map($db,$users);
+        foreach($tables as $table){
+            $link=$db->prepare("SELECT user_id FROM {$table} WHERE source_member_name=?");
+            $link->execute([$source]);
+            $stored=$link->fetchColumn();
+            $existing=$stored!==false?(string)$stored:
+                ($table==='mobile_bank_sampah_archive_member_links_2026'
+                    ?ckbs_archive_match_account($source,$identity)
+                    :ckbs_old_archive_account(['source_member_name'=>$source],$identity,$users));
+            if($existing!==null && $existing!==$memberId){
+                $db->rollBack();
+                mobile_error('Arsip sudah terhubung ke akun lain. Muat ulang daftar terlebih dahulu.',409);
+            }
+        }
+        if($target['role']==='warga'){
+            $db->prepare('INSERT INTO mobile_bank_sampah_members_2610
+                (user_id,active,assigned_by) VALUES (?,1,?)
+                ON DUPLICATE KEY UPDATE active=1,assigned_by=VALUES(assigned_by)')
+                ->execute([$memberId,$uid]);
+        }
+        foreach($tables as $table){
+            $db->prepare("INSERT INTO {$table}
+                (source_member_name,user_id,verified_by) VALUES (?,?,?)
+                ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),
+                  verified_by=VALUES(verified_by),verified_at=CURRENT_TIMESTAMP")
+                ->execute([$source,$memberId,$uid]);
+        }
+        $db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     mobile_json(['ok'=>true,
       'message'=>'Nama arsip berhasil ditautkan. Saldo akun yang sesuai kini diperbarui.']);
 }
@@ -595,10 +726,11 @@ if($action==='member_set'||$action==='officer_set'){
     $id=mobile_text($b['user_id']??'',80);$active=$b['active']??null;
     if(!is_bool($active))mobile_error('Status keanggotaan harus aktif/tidak.',422);
     $candidate=$users[$id]??null;
-    $allowed=CKBS_ROLE_MEMBER; // Anggota dan petugas dapat berasal dari PJLP maupun PPPK.
+    $allowed=CKBS_ROLE_MEMBER; // Petugas tetap PJLP/PPPK.
+    if($action==='member_set')$allowed=CKBS_ROLE_ACCOUNT;
     if($candidate===null||!in_array($candidate['role'],$allowed,true)||
        ($active&&!$candidate['active']))
-        mobile_error('Pilih akun pegawai aktif yang sesuai kewenangan.',422);
+        mobile_error('Pilih akun aktif yang sesuai kewenangan.',422);
     $table=$action==='member_set'?'mobile_bank_sampah_members_2610':'mobile_bank_sampah_officers_2610';
     $db->beginTransaction();
     try{
@@ -719,8 +851,8 @@ if($action==='entry_save'){
     $sessionId=ckbs_id($b['session_id']??null);
     $memberId=mobile_text($b['member_user_id']??'',80);
     $member=$users[$memberId]??null;
-    if(!$member||!$member['active']||!in_array($member['role'],CKBS_ROLE_MEMBER,true))
-        mobile_error('Anggota PJLP/PPPK tidak ditemukan.',422);
+    if(!$member||!$member['active']||!in_array($member['role'],CKBS_ROLE_ACCOUNT,true))
+        mobile_error('Anggota Bank Sampah tidak ditemukan.',422);
     $item=mobile_text($b['item_name']??'',140);
     $weight=trim((string)($b['weight_kg']??''));
     if(mobile_strlen($item)<2||!preg_match('/^\\d{1,5}(?:\\.\\d{1,3})?$/D',$weight)||
