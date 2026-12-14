@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'cikoko_innovation_detail.dart';
+import 'cikoko_news_photo.dart';
 import 'cikoko_innovation_admin_editor.dart';
 import 'cikoko_v4_public_pages.dart';
 import 'cikoko_v6_showcase.dart';
@@ -485,8 +486,24 @@ class _CivicNewsState extends State<CivicNewsDetail>{late Future<Map<String,dyna
         onPageChanged:(v)=>setState(()=>page=v),
         itemBuilder:(_,i)=>ClipRRect(
           borderRadius:BorderRadius.circular(12),
-          child:Image.network(photos[i],fit:BoxFit.cover,
-            errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
+          child:Semantics(
+            label:'Buka foto berita ${i+1}',
+            button:true,
+            child:GestureDetector(
+              behavior:HitTestBehavior.opaque,
+              onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+                builder:(_)=>CikokoNewsPhoto(photos:photos,initialIndex:i,articleId:id),
+              )),
+              child:Stack(fit:StackFit.expand,children:[
+                Image.network(photos[i],fit:BoxFit.cover,
+                  errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
+                const Positioned(top:8,right:8,child:CircleAvatar(
+                  radius:17,backgroundColor:Colors.black54,
+                  child:Icon(Icons.fullscreen,color:Colors.white,size:22),
+                )),
+              ]),
+            ),
+          ),
         ),
       ),
     ),

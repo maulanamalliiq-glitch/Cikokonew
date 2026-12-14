@@ -1,8 +1,10 @@
 package com.KelurahanCikoko.malik
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -15,9 +17,13 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val pdfChannel = "cikoko/pdf_downloads"
 
+    private val newsPhotoSaveRequest = 2635
+    private var pendingNewsPhoto: Pair<ByteArray, MethodChannel.Result>? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         configureChatPhotoSharing(flutterEngine)
+        configureNewsPhotoDownloads(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannel).setMethodCallHandler { call, result ->
             if (call.method != "savePdfToDownloads") {
                 result.notImplemented()
@@ -59,6 +65,101 @@ class MainActivity : FlutterActivity() {
             } catch (error: Exception) {
                 result.error("SAVE_PDF_FAILED", error.message ?: "Gagal menyimpan PDF", null)
             }
+        }
+    }
+
+    private fun configureNewsPhotoDownloads(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cikoko/news_photo")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "saveJpg") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val bytes = call.argument<ByteArray>("bytes")
+                if (bytes == null || bytes.size < 3 || bytes[0] != 0xff.toByte() ||
+                    bytes[1] != 0xd8.toByte() || bytes[2] != 0xff.toByte()) {
+                    result.error("INVALID_JPG", "Data JPG tidak valid.", null)
+                    return@setMethodCallHandler
+                }
+                val name = (call.argument<String>("name") ?: "Foto-Berita.jpg")
+                    .removeSuffix(".jpg").take(100)
+                    .replace(Regex("[^a-zA-Z0-9_-]"), "_") + ".jpg"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    writeNewsPhoto(bytes, result) { saveNewsPhotoToDownloads(name, it) }
+                } else if (pendingNewsPhoto != null) {
+                    result.error("SAVE_IN_PROGRESS", "Penyimpanan sedang berjalan.", null)
+                } else {
+                    pendingNewsPhoto = bytes to result
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_TITLE, name)
+                    }
+                    try {
+                        startActivityForResult(intent, newsPhotoSaveRequest)
+                    } catch (error: Exception) {
+                        pendingNewsPhoto = null
+                        result.error("SAVE_JPG_FAILED", "Pemilih lokasi tidak tersedia.", null)
+                    }
+                }
+            }
+    }
+
+    private fun writeNewsPhoto(
+        bytes: ByteArray,
+        result: MethodChannel.Result,
+        save: (ByteArray) -> String
+    ) {
+        Thread {
+            try {
+                val location = save(bytes)
+                runOnUiThread { result.success(location) }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    result.error("SAVE_JPG_FAILED", "JPG tidak dapat disimpan.", null)
+                }
+            }
+        }.start()
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private fun saveNewsPhotoToDownloads(name: String, bytes: ByteArray): String {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = checkNotNull(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+        try {
+            writeJpg(uri, bytes)
+            val completed = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            check(contentResolver.update(uri, completed, null, null) == 1)
+        } catch (error: Exception) {
+            contentResolver.delete(uri, null, null)
+            throw error
+        }
+        return "downloads"
+    }
+
+    private fun writeJpg(uri: Uri, bytes: ByteArray) {
+        checkNotNull(contentResolver.openOutputStream(uri, "w")).use { it.write(bytes) }
+    }
+
+    @Deprecated("Uses the legacy Android document picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != newsPhotoSaveRequest) return
+        val (bytes, result) = pendingNewsPhoto ?: return
+        pendingNewsPhoto = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        writeNewsPhoto(bytes, result) {
+            writeJpg(uri, it)
+            "document"
         }
     }
 

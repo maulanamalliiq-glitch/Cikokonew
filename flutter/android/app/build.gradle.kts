@@ -16,8 +16,8 @@ android {
         applicationId = "com.KelurahanCikoko.malik"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2634
-        versionName = "2.6.34"
+        versionCode = 2635
+        versionName = "2.6.35"
         multiDexEnabled = true
     }
     signingConfigs {

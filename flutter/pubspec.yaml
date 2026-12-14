@@ -1,5 +1,5 @@
 name: cikoko
-version: 2.6.34+2634
+version: 2.6.35+2635
 description: Aplikasi native Kelurahan Cikoko untuk warga dan petugas.
 publish_to: none
 environment:
