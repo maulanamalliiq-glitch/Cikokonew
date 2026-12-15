@@ -1,0 +1,38 @@
+name: Cikoko 2636 - Periksa tampilan website
+on:
+  push:
+    branches: [fix/desain-website-2636]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite
+      - name: Periksa templat dan kontrak publik
+        run: |
+          set -euo pipefail
+          find cpanel/site-v3 -name '*.php' -print0 | xargs -0 -n1 php -l
+          node qa/cikoko_home_sync_test.cjs
+          php qa/jumantik_public_page_2623_test.php
+          php qa/activity_publication_test.php
+      - name: Uji susunan responsif di Chromium dan WebKit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/layout"
+          npm install --prefix "$RUNNER_TEMP/layout" --no-audit --no-fund playwright
+          "$RUNNER_TEMP/layout/node_modules/.bin/playwright" install --with-deps chromium webkit
+          NODE_PATH="$RUNNER_TEMP/layout/node_modules" node qa/cikoko_public_layout_2636.cjs
+      - name: Paket cPanel
+        run: python3 scripts/package_redesign_2636.py dist/CikokoSmart-2636-Web-Perbaikan-Tampilan.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CikokoSmart-2636-Web-Perbaikan-Tampilan
+          path: dist/*.zip
+          if-no-files-found: error

@@ -7,6 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 cpanel = Path(__file__).resolve().parents[1] / 'cpanel'
 paths = (
     'assets/cikoko-redesign-2636.css',
+    'assets/cikoko-public-layout-2636.css',
     'assets/cikoko-design-tokens.css',
     'assets/cikoko-design.css',
     'assets/images/cikoko-icon-192.png',
@@ -27,6 +28,8 @@ paths = (
     'site-v3/pages/admin.php',
     'site-v3/pages/detail.php',
     'site-v3/pages/home.php',
+    'site-v3/pages/kos.php',
+    'site-v3/pages/berita-jumantik.php',
     'site-v3/pages/portal-hub.php',
     'site-v3/router.php',
 )

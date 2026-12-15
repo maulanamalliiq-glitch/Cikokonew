@@ -45,13 +45,14 @@ function v3_page_start(string $title,string $active=''): void {
 <?php foreach ([
     'cikoko-design-tokens.css','cikoko-design.css',
     'cikoko-bank-admin-2633.css','cikoko-activity-public.css','cikoko-redesign-2636.css',
+    'cikoko-public-layout-2636.css',
 ] as $themeAsset) {
     $themeFile=dirname(__DIR__).'/assets/'.$themeAsset;
     if (is_readable($themeFile)) {
         echo '<style>'.str_ireplace('</style','<\/style',(string)file_get_contents($themeFile)).'</style>';
     }
 } ?>
-</head><body class="v3-site ck-sync" data-api="<?=v3_h(v3_path('mobile-api/index.php'))?>" data-site-root="<?=v3_h($home)?>" data-logged-in="<?=v3_logged_in()?'1':'0'?>">
+</head><body class="v3-site ck-sync civic-layout" data-api="<?=v3_h(v3_path('mobile-api/index.php'))?>" data-site-root="<?=v3_h($home)?>" data-logged-in="<?=v3_logged_in()?'1':'0'?>">
 <a class="skip-link" href="#main">Lewati navigasi</a>
 <header class="masthead ck-header">
  <a class="brand" href="<?=v3_h($home)?>" aria-label="Beranda Cikoko Smart"><img src="<?=v3_h($logo)?>" alt="Logo Kelurahan Cikoko" width="44" height="44"><span><b>CIKOKO <em>SMART</em></b><small>Kelurahan Cikoko · Kecamatan Pancoran</small></span></a>
@@ -62,8 +63,8 @@ function v3_page_start(string $title,string $active=''): void {
   <a href="<?=v3_h($home)?>#berita">Berita</a>
   <a href="<?=v3_h($home)?>#layanan">Layanan</a>
   <a href="<?=v3_h($home)?>#ppid">PPID</a>
-  <a href="<?=v3_h(v3_path('kos'))?>">Rumah Kos</a>
-  <a href="<?=v3_h(v3_path('berita-jumantik'))?>">Berita Jumantik</a>
+  <a <?=$active==='kos'?'aria-current="page"':''?> href="<?=v3_h(v3_path('kos'))?>">Rumah Kos</a>
+  <a <?=$active==='jumantik'?'aria-current="page"':''?> href="<?=v3_h(v3_path('berita-jumantik'))?>">Berita Jumantik</a>
   <a href="<?=v3_h($home)?>#inovasi">Inovasi</a>
   <a href="<?=v3_h($home)?>#kontak">Kontak</a>
   <a class="nav-login" href="<?=v3_h($accountHref)?>"><?=v3_h($accountLabel)?> ↗</a>

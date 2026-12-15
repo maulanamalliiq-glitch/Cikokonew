@@ -14,23 +14,23 @@ $announcementCount=count($announcements);
 v3_page_start('Beranda','home');
 ?>
 <main id="main" class="ck-main">
-<section class="ck-hero" id="beranda" aria-labelledby="ck-main-title">
- <div class="ck-hero-copy">
-  <p class="ck-eyebrow"><span class="ck-live-dot" aria-hidden="true"></span> Pemerintah Kota Administrasi Jakarta Selatan</p>
-  <h1 id="ck-main-title">Layanan warga<br> dalam satu tempat</h1>
-  <p>Ajukan layanan, kirim laporan, dan ikuti kegiatan Kelurahan Cikoko.</p>
-  <div class="ck-hero-actions">
-   <a class="button button-primary" href="<?=v3_h($accountHref)?>">Kirim Laporan</a>
-   <a class="button ck-button-light" href="<?=v3_h(v3_logged_in()&&!is_admin()?v3_path('akun?module=activity-history'):$accountHref)?>">Cek Status</a>
+<section class="civic-spotlight" id="beranda" aria-labelledby="ck-main-title">
+ <div class="civic-spotlight-copy">
+  <span class="civic-kicker">Kelurahan Cikoko · Kecamatan Pancoran</span>
+  <h1 id="ck-main-title">Layanan warga dalam satu tempat</h1>
+  <p>Ajukan layanan, kirim laporan, dan ikuti kegiatan di lingkungan Cikoko.</p>
+  <div class="civic-actions">
+   <a class="civic-action civic-action-gold" href="<?=v3_h(v3_logged_in()&&!is_admin()?v3_path('akun?module=send-report'):$accountHref)?>">Kirim laporan <span aria-hidden="true">↗</span></a>
+   <a class="civic-action civic-action-outline" href="<?=v3_h(v3_logged_in()&&!is_admin()?v3_path('akun?module=activity-history'):$accountHref)?>">Cek status</a>
   </div>
  </div>
- <div class="ck-hero-image"><img src="<?=v3_h($heroUrl)?>" alt="Kantor dan wilayah Kelurahan Cikoko" fetchpriority="high"><div class="ck-hero-photo-label"><span class="ck-icon-glass">⌖</span><span><b>Kelurahan Cikoko</b><small>Pancoran · Jakarta Selatan</small></span><span aria-hidden="true">↗</span></div></div>
+ <figure class="civic-spotlight-photo"><img src="<?=v3_h($heroUrl)?>" alt="Kantor Kelurahan Cikoko" fetchpriority="high"></figure>
 </section>
 <section class="ck-section ck-civic-services" aria-labelledby="ck-civic-heading">
  <div class="ck-section-heading"><h2 id="ck-civic-heading">Layanan Warga</h2><a href="#layanan" class="ck-text-link">Katalog layanan ↗</a></div>
  <div class="ck-civic-grid">
  <?php foreach ([
-    ['♀','Jumantik Mandiri',v3_path('jumantik-mandiri')],
+    ['◉','Jumantik Mandiri',v3_path('jumantik-mandiri')],
     ['◎','Jumantik RT/RW',v3_path('jumantik-rt-rw')],
     ['✦','Kerja Bakti',v3_logged_in()&&!is_admin()?v3_path('akun?module=report-kerja_bakti'):$accountHref],
     ['▤','Laporan Warga',v3_logged_in()&&!is_admin()?v3_path('akun?module=send-report'):$accountHref],

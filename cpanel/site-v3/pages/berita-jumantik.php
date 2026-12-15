@@ -2,17 +2,44 @@
 declare(strict_types=1);
 require_once __DIR__.'/../modules/jumantik-core.php';
 $items=ckj_public_items(60);
-v3_page_start('Berita Jumantik Cikoko');
+v3_page_start('Berita Jumantik Cikoko','jumantik');
 ?>
-<main id="main" class="ckj-page"><div class="ckj-container"><div class="ckj-header"><p>PANTAUAN LINGKUNGAN · KELURAHAN CIKOKO</p><h1>Berita Jumantik Cikoko</h1><span>Hasil pemeriksaan Jumantik RT/RW yang telah diperiksa dan dipublikasikan Super Admin.</span></div>
-<?php if(!$items):?><div class="ckj-card"><h2>Belum ada berita Jumantik yang diterbitkan</h2><p>Laporan masuk diperiksa terlebih dahulu untuk melindungi data warga.</p></div><?php else:?><div class="ckj-tiles">
-<?php foreach($items as $item):?><article class="ckj-card ckj-story">
- <img src="<?=v3_h($item['photo_url'])?>" alt="Dokumentasi lingkungan pemeriksaan Jumantik" loading="lazy">
- <div><small>RT <?=v3_h($item['rt'])?> / RW <?=v3_h($item['rw'])?> · Minggu ke-<?= (int)$item['minggu_ke'] ?></small>
-  <h2>Pemeriksaan Jentik <?=v3_h(date('d M Y',strtotime((string)$item['tanggal'])))?></h2>
-  <p>Hasil pemeriksaan: <strong>Jentik <?=v3_h($item['jentik']==='ada'?'ada':'tidak ditemukan')?></strong>.</p>
-  <p>Tempat umum: <?=v3_h(ucfirst((string)($item['tempat_umum_lainnya']??'Tidak dicatat')))?></p>
- </div>
-</article><?php endforeach;?></div><?php endif;?>
-<p class="ckj-muted">Nama dan alamat lengkap kepala keluarga tidak dipublikasikan. Laporan resmi disimpan pada sistem petugas.</p></div></main>
+<main id="main" class="civic-directory civic-jumantik">
+ <header class="civic-directory-head">
+  <div>
+   <span class="civic-kicker">Pantauan lingkungan</span>
+   <h1>Berita Jumantik Cikoko</h1>
+   <p>Hasil pemeriksaan jentik RT/RW yang sudah dikonfirmasi dan diterbitkan.</p>
+  </div>
+  <a class="civic-action civic-action-outline" href="<?=v3_h(v3_path('publikasi-kegiatan?jenis=jumantik'))?>">Publikasi kegiatan ↗</a>
+ </header>
+ <section aria-labelledby="civic-jumantik-results">
+  <header class="civic-section-head"><h2 id="civic-jumantik-results">Hasil pemeriksaan</h2></header>
+  <?php if(!$items):?>
+   <p class="civic-empty">Belum ada hasil pemeriksaan yang diterbitkan.</p>
+  <?php else:?>
+   <div class="civic-results">
+   <?php foreach($items as $item):
+       $hasLarvae=$item['jentik']==='ada';
+       $date=strtotime((string)$item['tanggal']);
+   ?>
+    <article class="civic-result">
+     <?php if(!empty($item['photo_url'])):?>
+      <img src="<?=v3_h($item['photo_url'])?>" alt="Dokumentasi lingkungan pemeriksaan Jumantik" loading="lazy">
+     <?php endif;?>
+     <div class="civic-result-body">
+      <div class="civic-result-labels"><span class="civic-status <?=$hasLarvae?'civic-status-alert':''?>"><?=$hasLarvae?'Jentik ditemukan':'Jentik tidak ditemukan'?></span></div>
+      <h3>Pemeriksaan <?=v3_h($date?date('d M Y',$date):'Jumantik')?></h3>
+      <dl class="civic-facts">
+       <div><dt>Wilayah</dt><dd>RT <?=v3_h($item['rt'])?> / RW <?=v3_h($item['rw'])?></dd></div>
+       <div><dt>Periode</dt><dd>Minggu ke-<?= (int)$item['minggu_ke'] ?></dd></div>
+       <div><dt>Tempat umum</dt><dd><?=v3_h(ucfirst((string)($item['tempat_umum_lainnya']??'Tidak dicatat')))?></dd></div>
+      </dl>
+     </div>
+    </article>
+   <?php endforeach;?>
+   </div>
+  <?php endif;?>
+ </section>
+</main>
 <?php v3_page_end();
