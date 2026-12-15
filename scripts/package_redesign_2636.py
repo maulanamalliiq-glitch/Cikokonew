@@ -35,6 +35,10 @@ paths = (
     'site-v3/pages/login.php',
     'site-v3/pages/register.php',
     'site-v3/pages/berita-jumantik.php',
+    'site-v3/pages/jumantik-report.php',
+    'site-v3/pages/jumantik-mandiri.php',
+    'site-v3/pages/account.php',
+    'site-v3/pages/integrasi.php',
     'site-v3/pages/portal-hub.php',
     'site-v3/router.php',
 )

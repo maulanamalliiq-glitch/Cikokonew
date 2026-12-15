@@ -50,6 +50,23 @@ void main() {
     expect(find.text('Pusat Laporan Cikoko'),findsOneWidget);
   });
 
+  testWidgets('Search only filters reports the role can access', (tester) async {
+    await tester.pumpWidget(MaterialApp(home:CikokoReportsWorkspace2611(
+      role:'warga',guest:false,letterCounts:null,
+      modules:[roleFeatures['bank_sampah']!,roleFeatures['history']!],
+      navigate:(_){},
+      buildReport:(route)=>Center(child:Text(route)),
+    )));
+    final search=find.byKey(const Key('report_module_search'));
+    await tester.enterText(search,'bank');
+    await tester.pump();
+    expect(find.text('Bank Sampah Cikoko'),findsOneWidget);
+    await tester.enterText(search,'tidak ada modul');
+    await tester.pump();
+    expect(find.text('Laporan tidak ditemukan'),findsOneWidget);
+    expect(find.text('Bank Sampah Cikoko'),findsNothing);
+  });
+
   testWidgets('Tablet keeps a persistent left sidebar and embedded forms',
     (tester) async {
     await tester.binding.setSurfaceSize(const Size(850,720));

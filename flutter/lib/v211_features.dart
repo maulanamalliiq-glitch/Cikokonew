@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -405,12 +406,14 @@ class _PpsuReportState extends State<PpsuReportPage>{
  try{await widget.api.upload('v211_ppsu_submit',{'name':name.text.trim(),'team':team,'work_date':date.toIso8601String().substring(0,10),'activity':activity.text.trim()}, {'photo1':[photos[0]!],'photo2':[photos[1]!],'photo3':[photos[2]!]});
   if(mounted){setState((){for(var i=0;i<3;i++){photos[i]=null;}activity.clear();});civicMessage(context,'Laporan PPSU telah diterima untuk ditindaklanjuti.');}
  }catch(_){if(mounted)civicMessage(context,'Laporan belum berhasil dikirim. Mohon coba kembali.');}finally{if(mounted)setState(()=>sending=false);}}
- @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[const Text('Laporan Kegiatan PPSU',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:civicNavy)),const SizedBox(height:7),
+ @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[const CikokoSectionBand('Laporan Kegiatan PPSU',icon:Icons.assignment_outlined),const SizedBox(height:7),
   Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(children:[
    ListTile(dense:true,leading:const Icon(Icons.calendar_today,color:civicBlue),title:Text('Hari dan tanggal: ${date.day}/${date.month}/${date.year}'),trailing:const Icon(Icons.edit_calendar),onTap:()async{final d=await showDatePicker(context:context,initialDate:date,firstDate:DateTime(2020),lastDate:DateTime.now());if(d!=null && mounted)setState(()=>date=d);}),
    TextField(controller:name,decoration:const InputDecoration(labelText:'Nama Lengkap')),const SizedBox(height:12),
    DropdownButtonFormField<String>(initialValue:team,decoration:const InputDecoration(labelText:'Tim PPSU'),items:['Jalur','Hilux','Penataan','Taman'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>team=v??team)),const SizedBox(height:12),
+   const CikokoSectionBand('Rincian kegiatan',icon:Icons.edit_note_outlined),
    TextField(controller:activity,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Uraian Kegiatan')),const SizedBox(height:10),
+   const CikokoSectionBand('Dokumentasi kegiatan',icon:Icons.photo_library_outlined),
    for(var i=0;i<3;i++)Padding(padding:const EdgeInsets.only(bottom:9),child:Row(children:[
     if(photos[i]!=null)ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.file(File(photos[i]!),width:55,height:55,fit:BoxFit.cover))else const SizedBox(width:55,height:55,child:Icon(Icons.add_a_photo_outlined,color:civicBlue)),
     const SizedBox(width:8),Expanded(child:Text('Foto kegiatan ${i+1}',style:const TextStyle(fontSize:12))),

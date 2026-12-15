@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -149,8 +150,7 @@ class _AttendanceState extends State<CikokoPppkAttendancePage>{
   return RefreshIndicator(onRefresh:reload,child:ListView(
    key:const Key('pppk_attendance_screen'),
    padding:const EdgeInsets.all(16),children:[
-    const Text('Kehadiran PPPK',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800)),
-    const Text('Absensi PPPK terpisah dari PJLP. Gunakan kamera dan GPS saat absen.'),
+    const CikokoSectionBand('Kehadiran PPPK',icon:Icons.location_on_outlined,caption:'Gunakan kamera dan GPS saat absen.'),
     if(error!=null)Card(child:ListTile(title:Text(error!,
      style:const TextStyle(color:Colors.red)))),
     if(lastEvidence!=null)Card(child:ListTile(
@@ -159,6 +159,7 @@ class _AttendanceState extends State<CikokoPppkAttendancePage>{
     const SizedBox(height:12),
     Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
      crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const CikokoSectionBand('Shift dan lokasi kerja',icon:Icons.schedule_outlined),
       Text(active==null?'Tidak ada shift aktif':'Shift '+(active['shift_name']??'').toString()+
        ' • '+date,style:const TextStyle(fontWeight:FontWeight.bold)),
       if(active==null)...[

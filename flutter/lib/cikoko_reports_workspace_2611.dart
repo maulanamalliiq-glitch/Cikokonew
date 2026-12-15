@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'role_catalog.dart';
 
@@ -78,6 +79,7 @@ class CikokoReportsWorkspace2611 extends StatefulWidget {
 class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611> {
   final shell=GlobalKey<ScaffoldState>();
   String? chosenRoute;
+  String search='';
   List<CikokoReportDestination2611> get items=>
       cikokoReportsForModules2611(widget.modules);
   String get title {
@@ -101,7 +103,7 @@ class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611>
     final available=items;
     return Container(
       width:wide?230:null,
-      color:const Color(0xfff8fbff),
+      color:Theme.of(context).colorScheme.surfaceContainerLowest,
       child:ListView(padding:const EdgeInsets.fromLTRB(10,14,10,24),children:[
         const Padding(padding:EdgeInsets.symmetric(horizontal:8,vertical:7),
           child:Text('DAFTAR LAPORAN',
@@ -117,7 +119,7 @@ class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611>
             ListTile(
               key:Key('reports_menu_${item.route}'),
               selected:chosenRoute==item.route,
-              selectedTileColor:const Color(0xffe6f0ff),
+              selectedTileColor:Theme.of(context).colorScheme.primaryContainer,
               shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11)),
               dense:true,
               contentPadding:const EdgeInsets.symmetric(horizontal:8),
@@ -136,38 +138,31 @@ class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611>
   }
 
   Widget home(){
-    final entries=items;
-    final groups=entries.map((r)=>r.group).toSet().toList();
+    final all=items;
+    final term=search.trim().toLowerCase();
+    final entries=all.where((e)=>'${e.title} ${e.group}'.toLowerCase().contains(term)).toList();
+    final groups=entries.map((r)=>r.group).toSet();
+    final palette=Theme.of(context).colorScheme;
     return ListView(padding:const EdgeInsets.all(15),children:[
-      const Text('Pusat Laporan Cikoko',
-        style:TextStyle(fontSize:19,fontWeight:FontWeight.w900,
-          color:Color(0xff123963))),
-      const SizedBox(height:5),
-      const Text('Pilih laporan pada menu sebelah kiri. '
-        'Daftar otomatis mengikuti hak akses akun Anda.',
-        style:TextStyle(color:Colors.blueGrey,fontSize:12.5)),
-      const SizedBox(height:14),
-      Wrap(spacing:8,runSpacing:8,children:[
-        Chip(avatar:const Icon(Icons.folder_open_outlined,size:18),
-          label:Text('${entries.length} modul tersedia')),
-        if(widget.role=='admin')const Chip(
-          avatar:Icon(Icons.verified_user_outlined,size:18),
-          label:Text('Pusat kerja Super Admin')),
-      ]),
-      const SizedBox(height:12),
-      if(entries.isEmpty)const Card(child:ListTile(
-        title:Text('Belum ada laporan tersedia'),
-        subtitle:Text('Hubungi Admin untuk pemeriksaan hak akses.'))),
+      const CikokoSectionBand('Pusat Laporan Cikoko',icon:Icons.folder_open_outlined),
+      TextField(
+        key:const Key('report_module_search'),
+        onChanged:(value)=>setState(()=>search=value),
+        decoration:const InputDecoration(labelText:'Cari laporan',prefixIcon:Icon(Icons.search)),
+      ),
+      const SizedBox(height:8),
+      Text('${entries.length} modul',style:Theme.of(context).textTheme.bodySmall),
+      if(entries.isEmpty)Card(child:ListTile(
+        title:Text(term.isEmpty?'Belum ada laporan tersedia':'Laporan tidak ditemukan'),
+        subtitle:Text(term.isEmpty?'Hubungi Admin untuk pemeriksaan hak akses.':'Coba kata kunci lain.'))),
       for(final group in groups)...[
-        Padding(padding:const EdgeInsets.fromLTRB(2,13,2,7),
-          child:Text(group,style:const TextStyle(
-            fontSize:14,fontWeight:FontWeight.w800))),
+        CikokoSectionBand(group,icon:Icons.layers_outlined),
         for(final item in entries.where((e)=>e.group==group))
           Card(
             margin:const EdgeInsets.only(bottom:7),
             child:ListTile(
-              leading:CircleAvatar(backgroundColor:const Color(0xffe7f3ff),
-                child:Icon(item.icon,color:const Color(0xff1260af))),
+              leading:CircleAvatar(backgroundColor:palette.primaryContainer,
+                child:Icon(item.icon,color:palette.primary)),
               title:Text(item.title,style:const TextStyle(fontSize:12.5,
                 fontWeight:FontWeight.w700)),
               trailing:const Icon(Icons.chevron_right),
@@ -214,7 +209,7 @@ class _CikokoReportsWorkspace2611State extends State<CikokoReportsWorkspace2611>
           Expanded(child:detail()),
         ]):Column(children:[
           Container(
-            color:const Color(0xfff2f7fe),
+            color:Theme.of(context).colorScheme.primaryContainer,
             padding:const EdgeInsets.fromLTRB(8,8,12,8),
             child:Row(children:[
               IconButton(

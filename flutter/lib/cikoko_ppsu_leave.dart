@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as materialText show Text;
@@ -438,8 +439,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
  }
  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:reload,child:ListView(
   padding:const EdgeInsets.all(14),children:[
-   const materialText.Text('CUTI PJLP / PPSU',style:TextStyle(fontWeight:FontWeight.bold,fontSize:21,color:Color(0xFF155997))),
-   const materialText.Text('Kelurahan Cikoko · Kecamatan Pancoran'),
+   const CikokoSectionBand('Cuti PJLP / PPSU',icon:Icons.event_available_outlined,caption:'Pengajuan dan persetujuan'),
    const SizedBox(height:12),
    if(widget.role=='pjlp'||admin)Card(child:ListTile(
     leading:const Icon(Icons.medical_information_outlined),
@@ -458,8 +458,7 @@ class _LeaveState extends State<CikokoPpsuLeaveHub> {
     if(!routeReady)const Card(child:ListTile(leading:Icon(Icons.warning_amber),title:materialText.Text('Alur persetujuan belum siap'),subtitle:materialText.Text('Admin perlu menghubungkan satu akun aktif Kasi Ekbang dan satu akun Lurah di QR Pejabat.'))),
     if(ekbang)const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:materialText.Text('Persetujuan tahap 1 · Kasi Ekbang'),subtitle:materialText.Text('Setujui untuk meneruskan pengajuan kepada Lurah. PDF final belum diterbitkan.'))),
     if(lurah)const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:materialText.Text('Persetujuan tahap 2 · Lurah'),subtitle:materialText.Text('Hanya pengajuan yang sudah disetujui Kasi Ekbang dapat diterbitkan.'))),
-    materialText.Text('Riwayat / Pengajuan ('+requests.length.toString()+')',
-     style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+    CikokoSectionBand('Riwayat pengajuan (${requests.length})',icon:Icons.history_outlined),
     if(requests.isEmpty)const Card(child:ListTile(title:materialText.Text('Belum ada pengajuan'))),
     for(final r in requests)requestItem(Map<String,dynamic>.from(r as Map)),
    ],

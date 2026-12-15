@@ -285,13 +285,14 @@ $GLOBALS['v3_admin_workspace'] = true;
   .admin-workspace .workspace-sidebar nav a { white-space: nowrap; flex: 0 0 auto; }
 }
 </style>
-<main id="main" class="workspace admin-workspace">
+<main id="main" class="workspace admin-workspace civic-admin">
     <aside class="workspace-sidebar">
         <a class="workspace-brand" href="<?=v3_h(v3_path('admin'))?>">
             <img src="<?=v3_h(v3_path('assets/images/logo-cikoko-keren.jpg'))?>" alt="">
             <span><b>Super Admin</b><small>Kelurahan Cikoko</small></span>
         </a>
-        <nav>
+        <nav aria-label="Menu administrasi Cikoko">
+            <div class="nav-caption">PEKERJAAN HARIAN</div>
             <a class="<?=$section === 'ringkasan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin'))?>">Ringkasan</a>
             <a class="<?=$section === 'laporan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=laporan'))?>">▦ Seluruh Laporan & Form</a>
             <a class="<?=$section === 'akun' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=akun'))?>">Akun petugas</a>
@@ -327,7 +328,11 @@ $GLOBALS['v3_admin_workspace'] = true;
             <div><p class="eyebrow">PANEL SUPER ADMIN</p><h1><?=v3_h($pageTitle)?></h1></div>
             <span class="admin-identity"><span class="user-avatar">A</span><span><b>Administrator Utama</b><small>Kelurahan Cikoko</small></span></span>
         </header>
-        <p class="admin-mobile-jump ck-muted">Gunakan menu di atas untuk memilih pengelolaan.</p>
+        <nav class="civic-admin-quick" aria-label="Akses cepat admin">
+            <a href="<?=v3_h(v3_path('admin?section=laporan'))?>">Laporan &amp; formulir</a>
+            <a href="<?=v3_h(v3_path('publikasi-kegiatan?kelola=1'))?>">Konfirmasi publikasi</a>
+            <a href="<?=v3_h(v3_path('admin?section=chat'))?>">Chat warga</a>
+        </nav>
         <?php v3_flash_html(); ?>
         <?php if ($error !== ''): ?><div class="notice notice-error" role="alert"><?=v3_h($error)?></div><?php endif; ?>
 

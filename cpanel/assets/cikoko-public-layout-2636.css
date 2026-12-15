@@ -153,3 +153,24 @@ body.v3-site.ck-sync.civic-layout .ckp-workspace .ckp-form-card {
 }
 body.v3-site.ck-sync.civic-layout :is(.workspace-card,.ckp-content) th { color:#183e36;background:#edf7f1; }
 body.v3-site.ck-sync.civic-layout .ck-chat-dialog > header { background:#0d5246;color:white; }
+
+body.v3-site.ck-sync.civic-layout .civic-admin .workspace-head {
+  padding:clamp(16px,2.5vw,30px);margin-bottom:12px;
+  background:linear-gradient(125deg,#172b53,#304779);color:white;border-radius:18px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+}
+body.v3-site.ck-sync.civic-layout .civic-admin .workspace-head :is(h1,b,small,.eyebrow) { color:white; }
+body.v3-site.ck-sync.civic-layout .civic-admin .workspace-head .admin-identity { background:#132549;color:white; }
+body.v3-site.ck-sync.civic-layout .civic-admin .workspace-sidebar a.selected { background:#e4f6ea;color:#143d36; }
+.civic-layout .civic-admin-quick { display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px; }
+.civic-layout .civic-admin-quick a { display:inline-flex;align-items:center;min-height:42px;padding:6px 11px;background:#e4f4ec;border-radius:9px;font-weight:750;color:#164f43; }
+body.v3-site.ck-sync.civic-layout .civic-inspection .ckj-container { max-width:70rem;margin-inline:auto; }
+body.v3-site.ck-sync.civic-layout .civic-inspection .ckj-header { padding:clamp(18px,3vw,42px); }
+body.v3-site.ck-sync.civic-layout .civic-inspection form { margin-block:14px; }
+body.v3-site.ck-sync.civic-layout .civic-inspection form :is(input:not([type=checkbox]):not([type=radio]),textarea,select) { max-width:100%; }
+body.v3-site.ck-sync.civic-layout .civic-inspection .ckj-card { border-top:4px solid #218773; }
+body.v3-site.ck-sync.civic-layout .civic-office .welcome-panel { border-left:4px solid #218773; }
+@media(max-width:540px){
+ .civic-layout .civic-admin-quick a { flex:1 1 125px; }
+ body.v3-site.ck-sync.civic-layout .civic-admin .workspace-head .admin-identity { width:100%; }
+}
