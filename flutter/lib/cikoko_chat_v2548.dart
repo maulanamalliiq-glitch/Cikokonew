@@ -315,7 +315,7 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
    decoration:BoxDecoration(
     borderRadius:V6.radius(16),
     gradient:const LinearGradient(
-     colors:[Color(0xFF06439B),Color(0xFF0A7DE8)],
+     colors:[Color(0xFF084840),Color(0xFF00675D)],
      begin:Alignment.topLeft,end:Alignment.bottomRight)),
    child:Row(children:[
     Container(width:39,height:39,
@@ -327,7 +327,7 @@ class _CikokoLiveChatState extends State<CikokoLiveChat> with WidgetsBindingObse
      Text(widget.title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,
       fontWeight:FontWeight.w900,fontSize:15)),
      const SizedBox(height:3),
-     const Text('Komunikasi langsung dengan petugas kelurahan',
+     const Text('Pesan dan foto untuk petugas kelurahan',
       maxLines:2,overflow:TextOverflow.ellipsis,
       style:TextStyle(color:Color(0xFFE7F4FF),fontSize:10.3)),
     ])),

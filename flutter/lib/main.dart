@@ -151,30 +151,17 @@ class _LoginState extends State<LoginPage>{final user=TextEditingController(),pa
  Widget build(BuildContext context) {
   final title=signup?'Registrasi Warga':'Masuk ke Cikoko Smart';
   return Scaffold(
-   backgroundColor:Colors.white,
    appBar:AppBar(title:const Text('Cikoko Smart')),
    body:SafeArea(child:Center(child:SingleChildScrollView(
     padding:const EdgeInsets.fromLTRB(19,18,19,25),
     child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),
      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[
-       Container(width:55,height:55,padding:const EdgeInsets.all(5),
-        decoration:BoxDecoration(color:V6.pale,borderRadius:V6.radius(13)),
-        child:const Logo(size:43)),
-       const SizedBox(width:10),
-       const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('Cikoko Smart',style:TextStyle(color:V6.ink,fontSize:19,fontWeight:FontWeight.w900)),
-        Text('Kelurahan Cikoko · Jakarta Selatan',
-         style:TextStyle(color:V6.secondary,fontSize:10.6)),
-       ])),
-      ]),
-      const SizedBox(height:27),
-      Text(title,style:const TextStyle(
-       color:V6.ink,fontSize:23,fontWeight:FontWeight.w900)),
+      V6PageHeader(
+       title:title,
+       description:'Kelurahan Cikoko · Jakarta Selatan',
+       icon:signup?Icons.person_add_alt_1_outlined:Icons.lock_outline,
+      ),
       const SizedBox(height:6),
-      const Text('Akses layanan dan informasi Kelurahan Cikoko.',
-        style:TextStyle(color:V6.secondary,fontSize:11.7)),
-      const SizedBox(height:22),
       if(signup)...[
        for(final e in const {
         'name':'Nama Lengkap','username':'Username',
@@ -592,9 +579,16 @@ class _HomeState extends State<HomePage> {
   }
   // Wrap every route with allowlisted, published presentation components.
   // Native access rules and page widgets remain unchanged.
-  Widget _page()=>CikokoUiPageFrame2620(
-    key:ValueKey('sdui-page-$section'),pageId:section,
-    child:_pageForRoute(section));
+  Widget _page()=>Align(
+    alignment:Alignment.topCenter,
+    child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:960),
+      child:CikokoUiPageFrame2620(
+        key:ValueKey('sdui-page-$section'),pageId:section,
+        child:_pageForRoute(section),
+      ),
+    ),
+  );
   Widget _pageForRoute(String section){switch(section){
     case 'Dashboard':return home();
      case 'Modul Dinamis':return CikokoDynamicModulesPage(api:api,role:role);

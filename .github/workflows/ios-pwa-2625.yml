@@ -1,7 +1,7 @@
-name: iPhone PWA 2631 - Lurah LPJ and icon compatibility
+name: Cikoko Smart iPhone PWA
 on:
   push:
-    branches: [feat/lurah-lpj-2631]
+    branches: [feat/lurah-lpj-2631, feat/final-2636]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -11,12 +11,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-icons-2631
+  group: ios-pwa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    env:
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/final-2636' && '2.6.36' || '2.6.31' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/final-2636' && '2636' || '2631' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -41,7 +44,7 @@ jobs:
           help="$(flutter build web --help)"
           if grep -q 'pwa-strategy' <<< "$help"; then extra+=(--pwa-strategy=none); fi
           if grep -q 'web-resources-cdn' <<< "$help"; then extra+=(--no-web-resources-cdn); fi
-          flutter build web --release --no-tree-shake-icons --base-href /app/ --build-name=2.6.31 --build-number=2631 "${extra[@]}"
+          flutter build web --release --no-tree-shake-icons --base-href /app/ --build-name="$RELEASE_NAME" --build-number="$RELEASE_CODE" "${extra[@]}"
           cp web/.htaccess build/web/.htaccess
           cp web/sw.js build/web/sw.js
           cp web/sw.js build/web/service-worker.js
@@ -119,7 +122,7 @@ jobs:
           CK_BROWSER=webkit node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: CikokoSmart-iPhone-2631-LURAH-LPJ-SIAP-EKSTRAK
+          name: CikokoSmart-iPhone-${{ env.RELEASE_CODE }}-PWA-cPanel
           path: patch/
           include-hidden-files: true
           if-no-files-found: error

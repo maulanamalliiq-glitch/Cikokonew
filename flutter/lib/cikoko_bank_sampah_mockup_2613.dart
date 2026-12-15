@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -666,7 +667,7 @@ class _CikokoBankSampahMockup2613State extends State<CikokoBankSampahMockup2613>
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Container(
         decoration:BoxDecoration(
-          gradient:const LinearGradient(colors:[Color(0xff05376b),Color(0xff0963a4)]),
+          gradient:const LinearGradient(colors:[Color(0xff084840),Color(0xff00675d)]),
           borderRadius:BorderRadius.circular(17)),
         padding:const EdgeInsets.symmetric(horizontal:14,vertical:14),
         child:const Row(children:[
@@ -697,6 +698,7 @@ class _CikokoBankSampahMockup2613State extends State<CikokoBankSampahMockup2613>
         ),
       ]),
       const SizedBox(height:12),
+      const CikokoSectionBand('Informasi penimbangan', icon: Icons.event_note_outlined),
       _dataPenimbangan(),
       const SizedBox(height:12),
       Row(children:[
@@ -705,6 +707,7 @@ class _CikokoBankSampahMockup2613State extends State<CikokoBankSampahMockup2613>
         _metric(Icons.savings_outlined,'Total Rupiah','Rp '+amount),
       ]),
       const SizedBox(height:13),
+      const CikokoSectionBand('Rincian setoran', icon: Icons.recycling_outlined),
       _editableTable(),
       if(editable)...[
         const SizedBox(height:12),

@@ -1,5 +1,6 @@
 """Prepare a disposable web build of the *same* Flutter widgets as Android 2625."""
 from pathlib import Path
+import os
 import re
 import shutil
 import json
@@ -65,11 +66,29 @@ s = s[:start] + s[end:]
 # Secure download/upload headers and same production API root preserved.
 p.write_text(s)
 
+photo = lib / 'cikoko_news_photo.dart'
+if photo.exists():
+    source = photo.read_text()
+    source = "import 'browser_files.dart';\n" + source
+    source = source.replace("import 'package:flutter/services.dart';\n", '')
+    source = source.replace("  static const _channel = MethodChannel('cikoko/news_photo');\n", '')
+    start = source.index('      final location = await _channel')
+    end = source.index('    } catch', start)
+    source = source[:start] + '''
+      browserDownloadJpg(jpg, 'Cikoko-Berita-${widget.articleId}-${_index + 1}.jpg');
+      if (mounted) setState(() => _message = 'Unduhan JPG dimulai.');
+''' + source[end:]
+    photo.write_text(source)
+
 pubspec = project / 'pubspec.yaml'
 s = pubspec.read_text()
 if '  http_parser:' not in s:
     s = s.replace('  http: ^1.5.0\n', '  http: ^1.5.0\n  http_parser: ^4.1.0\n')
-s = re.sub(r'^version:.*$', 'version: 2.6.31+2631', s, flags=re.M)
+build_name = os.getenv('RELEASE_NAME', '2.6.31')
+build_number = os.getenv('RELEASE_CODE', '2631')
+if not re.fullmatch(r'\d+\.\d+\.\d+',build_name) or not build_number.isdigit():
+    raise ValueError('Invalid Flutter web version')
+s = re.sub(r'^version:.*$', f'version: {build_name}+{build_number}', s, flags=re.M)
 pubspec.write_text(s)
 
 # The exact role and review/PDF flows must remain present.
@@ -91,7 +110,7 @@ shutil.copyfile(web/'icons/Icon-192.png', web/'favicon.png')
 manifest = {
   "name": "Cikoko Smart", "short_name":"Cikoko Smart", "id":"/app/",
   "start_url":"/app/", "scope":"/app/", "display":"standalone",
-  "background_color":"#F8FBFF", "theme_color":"#0967E7",
+  "background_color":"#F4F9F6", "theme_color":"#084840",
   "lang":"id", "description":"Layanan digital Kelurahan Cikoko",
   "icons":[{"src":f"icons/Icon-{size}.png","sizes":f"{size}x{size}","type":"image/png","purpose":"any"} for size in [192,512]]
 }
@@ -102,7 +121,7 @@ manifest = {
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0967E7">
+  <meta name="theme-color" content="#084840">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Cikoko Smart">
@@ -111,7 +130,7 @@ manifest = {
   <link rel="icon" href="favicon.png">
   <link rel="manifest" href="manifest.json">
   <title>Cikoko Smart</title>
-  <style>body{margin:0;background:#F8FBFF;color:#0C1A48;font:14px -apple-system,BlinkMacSystemFont,sans-serif}#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px}#boot img{width:88px;height:88px;border-radius:22px}#boot button{padding:11px 18px;border:0;border-radius:10px;background:#0967E7;color:white;font:inherit}</style>
+  <style>body{margin:0;background:#F4F9F6;color:#0C1A48;font:14px -apple-system,BlinkMacSystemFont,sans-serif}#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px}#boot img{width:88px;height:88px;border-radius:22px}#boot button{padding:11px 18px;border:0;border-radius:10px;background:#084840;color:white;font:inherit}</style>
 </head>
 <body>
   <div id="boot"><img src="icons/Icon-192.png" alt=""><strong>Cikoko Smart</strong><span id="boot-note">Memuat aplikasi…</span><button id="retry" hidden onclick="location.reload()">Coba lagi</button></div>

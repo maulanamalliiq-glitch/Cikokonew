@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -92,7 +93,7 @@ class _PppkState extends State<CikokoPppkPerformancePage> {
     icon:const Icon(Icons.add_rounded),label:const Text('Buat Laporan')),
    body:RefreshIndicator(onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(
-     gradient:const LinearGradient(colors:[navy,Color(0xff246fc4)]),
+     gradient:const LinearGradient(colors:[Color(0xff25376c),Color(0xff4b4087)]),
      borderRadius:BorderRadius.circular(20)),
      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Icon(Icons.assessment_outlined,color:Colors.white,size:32),
@@ -112,7 +113,7 @@ class _PppkState extends State<CikokoPppkPerformancePage> {
      ])),
     const SizedBox(height:22),
     Row(children:[
-     const Expanded(child:Text('Daftar Laporan',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800,color:navy))),
+     const Expanded(child:CikokoSectionBand('Daftar Laporan', icon: Icons.fact_check_outlined)),
      IconButton(tooltip:'Muat ulang',onPressed:refresh,icon:const Icon(Icons.refresh)),
     ]),
     if(busy)const LinearProgressIndicator(),
@@ -460,8 +461,7 @@ class _PppkEditorState extends State<_PppkEditor>{
      child:Text('Laporan dikembalikan. Perbaiki dokumentasi, lalu kirim kembali.'))),
     Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(16),child:Column(
      crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Row(children:[Icon(Icons.badge_outlined,color:blue),SizedBox(width:8),
-       Text('Identitas Pegawai',style:TextStyle(fontWeight:FontWeight.w800,color:navy,fontSize:16))]),
+      const CikokoSectionBand('Identitas Pegawai', icon: Icons.badge_outlined),
       const SizedBox(height:12),
       if(editable)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.calendar_month,color:blue),
        title:Text('Bulan laporan: $month'),subtitle:const Text('Pilih bulan laporan'),

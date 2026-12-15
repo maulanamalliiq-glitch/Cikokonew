@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -208,8 +209,7 @@ class _JumantikMandiriWarga2607State extends State<JumantikMandiriWarga2607> {
         await history;
       },
       child: ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Laporan Jumantik Mandiri Warga',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+        const CikokoSectionBand('Laporan Jumantik Mandiri Warga', icon: Icons.fact_check_outlined),
         const SizedBox(height: 6),
         const Text('Laporan dipastikan masuk ke server dan harus diverifikasi Super Admin sebelum diterbitkan.'),
         const SizedBox(height: 14),
@@ -221,13 +221,13 @@ class _JumantikMandiriWarga2607State extends State<JumantikMandiriWarga2607> {
               const Text('Waktu pengiriman final dicatat otomatis oleh server.',
                 style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
               const SizedBox(height: 14),
+              const CikokoSectionBand('Identitas dan lokasi', icon: Icons.location_on_outlined),
               field('Nama Kepala Keluarga', family),
               field('Nama Pengirim', sender),
               field('No Handphone', phone, max: 25, keyboard: TextInputType.phone),
               field('Alamat', address, max: 500, lines: 3),
               const SizedBox(height: 10),
-              const Text('Pilihan pemeriksaan',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              const CikokoSectionBand('Pilihan pemeriksaan', icon: Icons.checklist_outlined),
               const SizedBox(height: 8),
               for (final entry in CikokoJumantikMandiri2607.questions.entries)
                 Padding(padding: const EdgeInsets.only(bottom: 12),
@@ -260,7 +260,7 @@ class _JumantikMandiriWarga2607State extends State<JumantikMandiriWarga2607> {
                 validator: (value) => value == null ? 'Wajib dipilih' : null,
               ),
               const SizedBox(height: 16),
-              const Text('Lampiran Foto', style: TextStyle(fontWeight: FontWeight.w700)),
+              const CikokoSectionBand('Lampiran Foto', icon: Icons.photo_outlined),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
                   onPressed: sending ? null : () => pick(ImageSource.camera),

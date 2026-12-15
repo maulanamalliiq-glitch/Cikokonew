@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 class CikokoProfileEditor extends StatefulWidget {
@@ -24,8 +25,10 @@ class _State extends State<CikokoProfileEditor> {
   Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[CircleAvatar(radius:35,backgroundColor:const Color(0xffe9f2fc),child:Text(initial,style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold,color:Color(0xff12375d)))),const SizedBox(height:8),Text('${p['name']??''}',style:Theme.of(context).textTheme.titleMedium),Text('@${p['username']??''}',style:Theme.of(context).textTheme.bodySmall)]))),
   const SizedBox(height:10),
   Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   Text('Informasi Profil',style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:14),
-   field('Nama Lengkap',name),field('Nomor HP',phone,keyboard:TextInputType.phone),field('Email',email,keyboard:TextInputType.emailAddress),field('Alamat Lengkap',address,lines:3),
+   const CikokoSectionBand('Informasi Profil', icon: Icons.badge_outlined),
+   field('Nama Lengkap',name),
+   const CikokoSectionBand('Kontak dan alamat', icon: Icons.contact_mail_outlined),
+   field('Nomor HP',phone,keyboard:TextInputType.phone),field('Email',email,keyboard:TextInputType.emailAddress),field('Alamat Lengkap',address,lines:3),
    if((p['nik']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:12),child:Text('NIK: ${p['nik']}')),
    if(feedback.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:10),child:Text(feedback)),
    FilledButton.icon(onPressed:busy?null:save,icon:const Icon(Icons.save_outlined),label:Text(busy?'Menyimpan...':'Simpan Perubahan')),

@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -504,8 +505,8 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          Text(isPjlp ? 'Absensi dan Kinerja Saya' : 'Monitoring PJLP',
-            style: Theme.of(context).textTheme.headlineSmall),
+          CikokoSectionBand(isPjlp ? 'Absensi dan Kinerja Saya' : 'Monitoring PJLP',
+            icon: Icons.assignment_ind_outlined),
           if (isPjlp || isAdmin || widget.role == 'admin_kelurahan')
             Card(child: ListTile(
               leading: const Icon(Icons.medical_information_outlined),
@@ -589,7 +590,8 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
               Card(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const ListTile(title: Text('Laporan Harian')),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: CikokoSectionBand('Laporan Harian', icon: Icons.edit_calendar_outlined)),
                   reportStages('rutin', reportBlock),
                   const Divider(height: 1),
                   ListTile(
@@ -601,7 +603,7 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
                 ],
               )),
             ],
-            Text('Rekap bulanan', style: Theme.of(context).textTheme.titleMedium),
+            const CikokoSectionBand('Rekap bulanan', icon: Icons.calendar_month_outlined),
             Card(child: ListTile(
               title: Text('${record['employee']}'),
               subtitle: Text('Hadir ${summary['present_days']}/${summary['scheduled_days']} hari  •  '
@@ -618,7 +620,7 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
               if (!isPjlp && monthClosed && unit.isNotEmpty)
                 OutlinedButton(onPressed: () => download(unit: unit), child: const Text('Unduh PDF unit')),
             ]),
-            Text('Rekap harian', style: Theme.of(context).textTheme.titleMedium),
+            const CikokoSectionBand('Rekap harian', icon: Icons.today_outlined),
             if (daily.isEmpty) const ListTile(title: Text('Belum ada rekap shift pada periode ini')),
             for (final day in daily)
               ExpansionTile(

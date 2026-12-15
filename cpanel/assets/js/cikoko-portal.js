@@ -757,11 +757,16 @@ function reportForm(forcedKind=''){clear(workspace);const allowed=['jumantik','k
  const s=section('Kirim laporan '+(requested?(names[requested]||requested):'baru'));s.append(node('p','Kolom dan foto mengikuti formulir Android serta disimpan melalui Mobile API yang sama.','ckp-hint'));
  const form=node('form',null,'ckp-form');const select=node('select');select.name='kind';for(const kind of allowed){const option=node('option',labelField(kind));option.value=kind;select.append(option);}
  if(requested){select.value=requested;select.disabled=true;}
- const w=node('label','Jenis laporan','ckp-field');w.append(select);form.append(w);
- field(form,'Alamat / lokasi','text','address',{required:'',maxlength:'500'});
- field(form,'Nomor kontak','tel','phone',{maxlength:'40'});
- field(form,'Keterangan kegiatan','text','notes',{required:'',maxlength:'4000',multiline:true,rows:'4'});
- field(form,'Foto dokumentasi (JPG/PNG/WebP, maks. 4 MB)','file','photo',{required:'',accept:'image/jpeg,image/png,image/webp'});
+ const identity=node('fieldset',null,'report-fieldset');
+ identity.append(node('legend','Jenis dan lokasi'));
+ const w=node('label','Jenis laporan','ckp-field');w.append(select);identity.append(w);
+ field(identity,'Alamat / lokasi','text','address',{required:'',maxlength:'500'});
+ field(identity,'Nomor kontak','tel','phone',{maxlength:'40'});
+ const evidence=node('fieldset',null,'report-fieldset');
+ evidence.append(node('legend','Uraian dan dokumentasi'));
+ field(evidence,'Keterangan kegiatan','text','notes',{required:'',maxlength:'4000',multiline:true,rows:'4'});
+ field(evidence,'Foto dokumentasi (JPG/PNG/WebP, maks. 4 MB)','file','photo',{required:'',accept:'image/jpeg,image/png,image/webp'});
+ form.append(identity,evidence);
  const submit=node('button','Kirim laporan','ckp-btn ckp-btn-primary');submit.type='submit';form.append(submit);
  form.addEventListener('submit',async event=>{event.preventDefault();if(!form.reportValidity())return;submit.disabled=true;hideMessage();try{const payload=new FormData(form);if(requested)payload.set('kind',requested);payload.set('photo',await cameraJpeg(payload.get('photo')));const data=await request('report','POST',payload);form.reset();if(requested)select.value=requested;show(`Laporan #${data.id??''} berhasil dikirim.`);}catch(e){show(e.message,true);}finally{submit.disabled=false;}});
  s.append(form);

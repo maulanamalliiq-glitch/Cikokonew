@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -117,7 +118,7 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
       return RefreshIndicator(onRefresh:()async{
         setState(()=>pending=Jumantik2605Api.me(widget.api));await pending;
       },child:ListView(padding:const EdgeInsets.all(14),children:[
-        const Text('Laporan Jumantik RT/RW',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:Color(0xff12375d))),
+        const CikokoSectionBand('Laporan Jumantik RT/RW', icon: Icons.fact_check_outlined),
         const SizedBox(height:9),
         Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -129,6 +130,7 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
           ]))),
         Card(child:Padding(padding:const EdgeInsets.all(13),
           child:Form(key:form,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const CikokoSectionBand('Jadwal dan lokasi', icon: Icons.pin_drop_outlined),
             OutlinedButton.icon(onPressed:busy?null:()async{
               final d=await showDatePicker(context:context,initialDate:selectedDate,
                 firstDate:DateTime(2020),lastDate:DateTime(2035));
@@ -144,13 +146,13 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
             const SizedBox(height:12),
             field(week,'Minggu Ke',max:1,numeric:true),
             field(location,'Lokasi Pemeriksaan',max:220),
-            const Text('Hasil pemeriksaan',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700)),
+            const CikokoSectionBand('Hasil pemeriksaan', icon: Icons.checklist_outlined),
             const SizedBox(height:11),
             choice('1. Tempat Umum Lainnya',publicPlace,['sudah','belum'],(v)=>setState(()=>publicPlace=v??'')),
             choice('2. Nama Kepala Keluarga (status pemeriksaan)',familyChecked,['sudah','belum'],(v)=>setState(()=>familyChecked=v??'')),
             field(address,'3. Alamat Lengkap',max:500,lines:2),
             choice('4. Jentik',larvae,['ada','tidak'],(v)=>setState(()=>larvae=v??'')),
-            const Text('5. Lampiran Foto 1',style:TextStyle(fontWeight:FontWeight.bold)),
+            const CikokoSectionBand('5. Lampiran Foto 1', icon: Icons.photo_outlined),
             Wrap(spacing:8,children:[
               TextButton.icon(onPressed:busy?null:()=>pick(ImageSource.camera),icon:const Icon(Icons.camera_alt_outlined),label:const Text('Kamera')),
               TextButton.icon(onPressed:busy?null:()=>pick(ImageSource.gallery),icon:const Icon(Icons.photo_library_outlined),label:const Text('Galeri')),

@@ -1,5 +1,7 @@
 // Web-only adapter, copied into a disposable Flutter web build.
 // Native Android source is not modified. No files or image bytes are stored persistently.
+import 'dart:async';
+import 'dart:html' as html;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -81,4 +83,14 @@ Future<http.MultipartFile> browserMultipartFromPath(String field,String path) as
   if(!jpg&&!png&&!webp)throw StateError('Pilih foto JPG, PNG atau WebP.');
   final subtype=jpg?'jpeg':png?'png':'webp';
   return http.MultipartFile.fromBytes(field,bytes,filename:'foto.'+(jpg?'jpg':subtype),contentType:MediaType('image',subtype));
+}
+
+String browserDownloadJpg(Uint8List bytes, String name) {
+  final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], 'image/jpeg'));
+  final anchor = html.AnchorElement(href: url)..download = name;
+  html.document.body?.append(anchor);
+  anchor.click();
+  anchor.remove();
+  Timer(const Duration(minutes: 1), () => html.Url.revokeObjectUrl(url));
+  return 'browser';
 }

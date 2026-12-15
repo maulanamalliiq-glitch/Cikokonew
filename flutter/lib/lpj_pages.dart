@@ -1,3 +1,4 @@
+import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -210,9 +211,9 @@ class _LpjPageState extends State<LpjPage> {
   const SizedBox(height:12),
   financialSummary(),
   const SizedBox(height:12),
-  const Text('III. PENGELUARAN',style:TextStyle(fontWeight:FontWeight.bold)),
+  const CikokoSectionBand('III. Pengeluaran', icon: Icons.payments_outlined),
   const SizedBox(height:6),
-  Row(children:[const Expanded(child:Text('NO. | KEGIATAN | JUMLAH | KETERANGAN',style:TextStyle(fontSize:13,fontWeight:FontWeight.bold))),
+  Row(children:[const Expanded(child:Text('Rincian pengeluaran',style:TextStyle(fontWeight:FontWeight.w700))),
    TextButton.icon(onPressed:expenses.length>=60?null:addExpense,icon:const Icon(Icons.add),label:const Text('Tambah'))]),
   for(var n=0;n<expenses.length;n++)
    Card(key:ObjectKey(expenses[n]),child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
@@ -240,14 +241,14 @@ class _LpjPageState extends State<LpjPage> {
   ])));
   if(creating)return form();
   return RefreshIndicator(onRefresh:reload,child:ListView(padding:const EdgeInsets.all(14),children:[
-   Text(lpjLabels[widget.kind]??'LPJ',style:Theme.of(context).textTheme.titleLarge),
+   CikokoSectionBand(lpjLabels[widget.kind]??'LPJ', icon: Icons.receipt_long_outlined),
    const SizedBox(height:8),Text(region),
    const SizedBox(height:12),
    if(canCreate)FilledButton.icon(onPressed:startNew,icon:const Icon(Icons.add_circle_outline),label:const Text('Buat LPJ baru'))
    else if(['admin','admin_kelurahan','asn','lurah'].contains(scope?['duty']))
      Card(child:ListTile(leading:const Icon(Icons.visibility_outlined),title:Text(scope?['duty']=='admin'?'Pemantauan LPJ':'Verifikasi LPJ Kelurahan'),subtitle:Text(widget.kind.startsWith('lpj_lmk')?'Verifikasi Lurah setelah pemeriksaan anggota LMK.':'Periksa dokumen seluruh wilayah. Verifikasi kelurahan setelah Ketua dan Bendahara menyetujui.')))
    else Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('LPJ disusun oleh Bendahara'),subtitle:Text(widget.kind.startsWith('lpj_lmk')?'Anggota LMK memeriksa dan menandatangani LPJ yang masuk sesuai ketentuan.':'Ketua RT/RW memeriksa dan menandatangani LPJ yang masuk sesuai wilayah.'))),
-   const SizedBox(height:16),const Text('Daftar dan status LPJ',style:TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
+   const SizedBox(height:16),const CikokoSectionBand('Daftar dan status LPJ', icon: Icons.folder_open_outlined),
    if(records.isEmpty)const Card(child:ListTile(title:Text('Belum ada LPJ'),subtitle:Text('LPJ yang dikirim petugas berwenang akan tampil di sini.'))),
    for(final doc in records)
     Card(child:Column(children:[ListTile(
@@ -359,7 +360,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   final approvals=doc?['approvals'] is List?List<dynamic>.from(doc!['approvals'] as List):<dynamic>[];
   final canReview=doc?['can_review']==true;
   return Scaffold(appBar:AppBar(title:const Text('Detail LPJ')),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):ListView(padding:const EdgeInsets.all(16),children:[
-   Text(lpjLabels[widget.kind]??'LPJ',style:Theme.of(context).textTheme.titleLarge),
+   CikokoSectionBand(lpjLabels[widget.kind]??'LPJ', icon: Icons.receipt_long_outlined),
    const SizedBox(height:8),
    Text('Periode: '+(doc?['period']??'-').toString()),
    Text('Wilayah: RT '+(doc?['rt']??'-').toString()+' / RW '+(doc?['rw']??'-').toString()),
