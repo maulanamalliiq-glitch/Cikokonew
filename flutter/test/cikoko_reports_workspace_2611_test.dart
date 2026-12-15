@@ -51,6 +51,8 @@ void main() {
   });
 
   testWidgets('Search only filters reports the role can access', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390,820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home:CikokoReportsWorkspace2611(
       role:'warga',guest:false,letterCounts:null,
       modules:[roleFeatures['bank_sampah']!,roleFeatures['history']!],
