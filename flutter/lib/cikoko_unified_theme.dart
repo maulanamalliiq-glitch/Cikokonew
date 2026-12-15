@@ -82,6 +82,13 @@ ThemeData cikokoUnifiedTheme([CikokoRoleColors colors = CikokoDesign.warga]){
   listTileTheme:ListTileThemeData(
     textColor:navy,iconColor:blue,contentPadding:EdgeInsets.symmetric(horizontal:13),
     dense:false),
+  dataTableTheme:DataTableThemeData(
+    headingRowColor:WidgetStatePropertyAll(colors.wash),
+    headingTextStyle:const TextStyle(color:navy,fontSize:12,fontWeight:FontWeight.w800),
+    dataTextStyle:const TextStyle(color:navy,fontSize:12),
+    horizontalMargin:12,columnSpacing:18,headingRowHeight:42,
+    dataRowMinHeight:40,dataRowMaxHeight:80,dividerThickness:1,
+  ),
   dividerTheme:const DividerThemeData(color:line,space:1,thickness:1),
   dialogTheme:DialogThemeData(backgroundColor:Colors.white,
     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),

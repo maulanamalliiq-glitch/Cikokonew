@@ -1,7 +1,7 @@
 name: Cikoko 2636 - Periksa tampilan website
 on:
   push:
-    branches: [fix/desain-website-2636]
+    branches: [fix/desain-website-2636, feat/terpadu-2636]
   workflow_dispatch:
 permissions:
   contents: read

@@ -122,3 +122,34 @@ body.v3-site.ck-sync.civic-layout :is(.ckj-header,.ck-inner-hero) :is(h1,h2,em,p
  .civic-layout .civic-result > img,
  body.v3-site.ck-sync.civic-layout .civic-kos .ck-kos-cover { height:170px;min-height:0; }
 }
+
+/* The shared site frame accompanies public, signed-in and staff routes. */
+body.v3-site.ck-sync.civic-layout .masthead {
+  border-bottom:1px solid #bed8cb;
+  box-shadow:0 6px 28px #082b2311;
+  background:#fcfffd;
+}
+body.v3-site.ck-sync.civic-layout .site-nav a:not(.nav-login) { color:#1e413c; }
+body.v3-site.ck-sync.civic-layout .site-nav a:not(.nav-login):hover { background:#e4f4eb;border-radius:8px; }
+body.v3-site.ck-sync.civic-layout .ck-bottom-nav { background:#fafffc;border-top:1px solid #bfd9cc; }
+body.v3-site.ck-sync.civic-layout .ck-bottom-nav .ck-bottom-home span { background:var(--civic-gold);color:#183c33; }
+body.v3-site.ck-sync.civic-layout .brand em { color:var(--civic-teal); }
+body.v3-site.ck-sync.civic-layout .civic-news .civic-news-grid {
+  width:100%;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));
+}
+body.v3-site.ck-sync.civic-layout .civic-news .ck-news-card { min-width:0;display:flex;flex-direction:column; }
+body.v3-site.ck-sync.civic-layout .civic-news .ck-news-cover { min-height:140px;height:180px; }
+body.v3-site.ck-sync.civic-layout .civic-news .ck-news-content { flex:1;padding:16px; }
+body.v3-site.ck-sync.civic-layout .civic-news .ck-news-content h3 { font-size:1.17rem;overflow-wrap:anywhere; }
+body.v3-site.ck-sync.civic-layout .civic-news .ck-news-content a { color:var(--civic-teal); }
+body.v3-site.ck-sync.civic-layout .civic-reviews .ck-review-layout { gap:14px;align-items:start; }
+body.v3-site.ck-sync.civic-layout .civic-innovation .ckin-article,
+body.v3-site.ck-sync.civic-layout .detail-article { border-top:5px solid #22836d; }
+body.v3-site.ck-sync.civic-layout .civic-auth .auth-form label { font-weight:700; }
+body.v3-site.ck-sync.civic-layout .civic-auth .auth-form button[type=submit] { min-height:46px; }
+body.v3-site.ck-sync.civic-layout .workspace-main > .workspace-card,
+body.v3-site.ck-sync.civic-layout .ckp-workspace .ckp-form-card {
+  border:1px solid #c8ded4;border-radius:16px;background:#fff;
+}
+body.v3-site.ck-sync.civic-layout :is(.workspace-card,.ckp-content) th { color:#183e36;background:#edf7f1; }
+body.v3-site.ck-sync.civic-layout .ck-chat-dialog > header { background:#0d5246;color:white; }

@@ -150,8 +150,9 @@ class V6BottomNavigation extends StatelessWidget {
    ('Laporan',Icons.assignment_outlined,Icons.assignment_rounded),
    ('Profil',Icons.person_outline,Icons.person_rounded),
   ];
-  return SafeArea(top:false,child:Container(
-    height:70 + (MediaQuery.textScalerOf(context).scale(12) - 12)
+  return SafeArea(top:false,child:Center(heightFactor:1,child:ConstrainedBox(
+    constraints:const BoxConstraints(maxWidth:960),child:Container(
+    height:68 + (MediaQuery.textScalerOf(context).scale(12) - 12)
         .clamp(0.0, double.infinity).toDouble(),
     decoration:const BoxDecoration(color:Colors.white,border:Border(top:BorderSide(color:V6.border)),
       boxShadow:[BoxShadow(color:Color(0x0A0C2455),blurRadius:12,offset:Offset(0,-3))]),
@@ -162,12 +163,12 @@ class V6BottomNavigation extends StatelessWidget {
        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Container(width:i==2?54:43,height:i==2?42:32,
          decoration:BoxDecoration(
-           color:i==2?colors.primary:(selected==i?colors.primaryContainer:Colors.transparent),
+           color:i==2?const Color(0xFFFFD374):(selected==i?colors.primaryContainer:Colors.transparent),
            borderRadius:V6.radius(i==2?21:12),
            boxShadow:i==2?const [BoxShadow(color:Color(0x330B65C2),blurRadius:10,offset:Offset(0,3))]:null),
          alignment:Alignment.center,
          child:Icon(selected==i?tabs[i].$3:tabs[i].$2,
-           size:i==2?26:21,color:i==2?Colors.white:(selected==i?colors.primary:V6.secondary))),
+           size:i==2?26:21,color:i==2?V6.ink:(selected==i?colors.primary:V6.secondary))),
         const SizedBox(height:4),
         Text(tabs[i].$1,maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(fontSize:i==2?11.5:(i==4?9:10.2),
@@ -176,7 +177,7 @@ class V6BottomNavigation extends StatelessWidget {
        ])),
      )),
     ]),
-  ));
+  ))));
  }
 }
 

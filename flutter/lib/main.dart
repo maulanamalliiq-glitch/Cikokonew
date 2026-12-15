@@ -520,31 +520,31 @@ class _HomeState extends State<HomePage> {
     final colors=cikokoColorsForRole(role);
     return Theme(data:cikokoUnifiedTheme(colors),child:PopScope(canPop:false,onPopInvokedWithResult:(didPop,result){if(!didPop)confirmExit();},child:Scaffold(
     appBar:AppBar(
-      backgroundColor:Colors.white,foregroundColor:V6.ink,
+      backgroundColor:colors.end,foregroundColor:Colors.white,
       toolbarHeight:56 + (MediaQuery.textScalerOf(c).scale(28) - 28)
           .clamp(0.0, double.infinity).toDouble(),
       titleSpacing:0,elevation:0,
-      systemOverlayStyle:SystemUiOverlayStyle.dark,
+      systemOverlayStyle:SystemUiOverlayStyle.light,
       title:Row(children:[
        Container(width:35,height:35,padding:const EdgeInsets.all(2),
         decoration:BoxDecoration(color:colors.wash,borderRadius:V6.radius(9)),
         child:const Logo(size:30)),
        const SizedBox(width:9),
        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('Cikoko Smart',maxLines:1,overflow:TextOverflow.ellipsis,
-          style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:colors.accent)),
-        Text(section=='Dashboard'?'Kelurahan Cikoko · '+roleLabel:section,
+        Text(section=='Dashboard'?'Cikoko Smart':section,maxLines:1,overflow:TextOverflow.ellipsis,
+          style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:Colors.white)),
+        Text(section=='Dashboard'?'Kelurahan Cikoko · '+roleLabel:'Cikoko Smart · '+roleLabel,
           maxLines:1,overflow:TextOverflow.ellipsis,
-          style:const TextStyle(fontSize:10.4,color:V6.secondary)),
+          style:const TextStyle(fontSize:10.4,color:Colors.white)),
        ])),
       ]),
       actions:[
        IconButton(tooltip:'Notifikasi',onPressed:()=>switchTo('Notifikasi'),
          icon:Badge(isLabelVisible:unreadCount>0,label:Text(unreadCount>99?'99+':'$unreadCount'),
-           child:const Icon(Icons.notifications_none_outlined,color:V6.ink))),
+           child:const Icon(Icons.notifications_none_outlined,color:Colors.white))),
        IconButton(tooltip:'Edit Profil Pengguna',
          onPressed:guest?openLogin:()=>switchTo('Edit Profil'),
-         icon:const Icon(Icons.account_circle_outlined,color:V6.ink)),
+         icon:const Icon(Icons.account_circle_outlined,color:Colors.white)),
       ],
     ),
     drawer:Drawer(child:CikokoStructuredDrawer(
@@ -564,7 +564,12 @@ class _HomeState extends State<HomePage> {
         widget.onLogout();
       },
     )),
-    body:loading?const Center(child:CircularProgressIndicator()):_page(),
+    body:loading?const Center(child:CircularProgressIndicator()):LayoutBuilder(
+      builder:(context,constraints)=>Padding(
+        padding:EdgeInsets.symmetric(horizontal:constraints.maxWidth>=720?24:0),
+        child:_page(),
+      ),
+    ),
     bottomNavigationBar:V6BottomNavigation(selected:nav,onSelected:selectNav),
     floatingActionButton:section!='Hubungi Kami'&&section!='Pesan Masuk'&&section!='Percakapan Chat'
       ?FloatingActionButton.small(

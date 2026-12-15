@@ -1,7 +1,7 @@
 name: Cikoko Smart iPhone PWA
 on:
   push:
-    branches: [feat/lurah-lpj-2631, feat/final-2636]
+    branches: [feat/lurah-lpj-2631, feat/final-2636, feat/terpadu-2636]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/final-2636' && '2.6.36' || '2.6.31' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/final-2636' && '2636' || '2631' }}
+      RELEASE_NAME: ${{ (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636') && '2.6.36' || '2.6.31' }}
+      RELEASE_CODE: ${{ (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636') && '2636' || '2631' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
