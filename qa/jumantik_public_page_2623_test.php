@@ -7,7 +7,8 @@ copy(__DIR__.'/../cpanel/site-v3/pages/berita-jumantik.php',$root.'/pages/berita
 file_put_contents($root.'/modules/jumantik-core.php', <<<'STUB'
 <?php
 function ckj_public_items(int $limit):array {return $GLOBALS['fixture'];}
-function v3_page_start(string $title):void {}
+function v3_page_start(string $title,string $active=''):void {}
+function v3_path(string $path=''):string {return '/'.$path;}
 function v3_page_end():void {}
 function v3_h($value):string {return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');}
 STUB
@@ -24,6 +25,7 @@ try {
         ob_start();
         try{require $root.'/pages/berita-jumantik.php';$html=(string)ob_get_contents();}finally{ob_end_clean();}
         if(str_contains($html,'PRIVATE-FIXTURE'))throw new RuntimeException('Private name leaked.');
+        if(!str_contains($html,'civic-directory civic-jumantik'))throw new RuntimeException('New directory layout did not render.');
         if(!str_contains($html,'Berita Jumantik Cikoko'))throw new RuntimeException('Page did not render.');
         if($fixture&&!isset($fixture[0]['tempat_umum_lainnya'])&&!str_contains($html,'Tidak dicatat'))throw new RuntimeException('Missing public-field fallback.');
     }
