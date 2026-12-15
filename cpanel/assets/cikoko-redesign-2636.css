@@ -1,0 +1,58 @@
+/* Shared web, PWA and portal theme. Existing module layouts retain their controls. */
+body.v3-site{--civic-ink:#142b39;--civic-muted:#49626e;--civic-paper:#f4f9f6;--civic-line:#d6e5e0;--civic-teal:#00675d;--civic-deep:#084840;--civic-gold:#ffd779;--civic-admin:#25376c;background:var(--civic-paper);color:var(--civic-ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.v3-site :focus-visible{outline:3px solid #a3560d;outline-offset:3px}
+.v3-site .masthead{background:#fff;border-bottom:1px solid var(--civic-line);box-shadow:0 5px 24px #1631290c}
+.v3-site .brand b,.v3-site h1,.v3-site h2,.v3-site h3{color:var(--civic-ink)}
+.v3-site .brand em,.v3-site .ck-text-link{color:var(--civic-teal)}
+.v3-site .nav-login,.v3-site .button.button-primary,.v3-site .ckp-primary{background:var(--civic-teal);color:white;border-color:var(--civic-teal)}
+.v3-site .site-nav a.active{color:var(--civic-teal);background:#e7f6ef}
+.v3-site .ck-hero{grid-template-columns:1.05fr 1fr;min-height:0;border-radius:24px;background:var(--civic-deep);box-shadow:0 15px 32px #123d3423}
+.v3-site .ck-hero-copy{background:linear-gradient(135deg,#053c37,#00675d);padding:clamp(22px,5vw,62px);color:white}
+.v3-site .ck-hero h1{color:white;font-size:clamp(32px,4.3vw,58px);line-height:1.03;letter-spacing:-.042em;margin-block:12px 16px}
+.v3-site .ck-hero-copy p{color:#e3f6ee}
+.v3-site .ck-hero .ck-hero-actions{flex-wrap:wrap}
+.v3-site .ck-hero .button-primary{background:var(--civic-gold);color:var(--civic-ink);border-color:var(--civic-gold)}
+.v3-site .ck-hero .ck-button-light{background:transparent;color:white;border:1px solid #c1ded2}
+.v3-site .ck-hero-image{min-height:230px}
+.v3-site .ck-hero-image img{width:100%;height:100%;object-fit:cover}
+.v3-site .ck-civic-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.v3-site .ck-civic-grid :is(a,button){display:flex;align-items:center;gap:10px;min-width:0;padding:12px;min-height:60px;text-align:left;font:inherit;text-decoration:none;color:var(--civic-ink);border:1px solid #cbdde7;border-radius:13px;background:#e6f3fa;overflow-wrap:anywhere;cursor:pointer}
+.v3-site .ck-civic-grid :nth-child(4n+2){background:#eeebfa;border-color:#ddd6f1}
+.v3-site .ck-civic-grid :nth-child(4n+3){background:#fff2d8;border-color:#e9d9ae}
+.v3-site .ck-civic-grid :nth-child(4n+4){background:#ffebe9;border-color:#f1d0cb}
+.v3-site .ck-civic-grid :nth-child(5){background:#e4f4ec;border-color:#c8e2d5}
+.v3-site .ck-civic-grid span{flex:none;font-size:23px;line-height:1;color:var(--civic-teal)}
+.v3-site :is(.ck-section,.detail-article,.ckp-content,.admin-card,.ckp-card,.account-card,.auth-card){border-color:var(--civic-line)}
+.v3-site :is(.ck-overline,.ck-caption-chip,.eyebrow){color:var(--civic-teal)}
+.v3-site :is(.admin-sidebar,.admin-side,.ckp-side){background:var(--civic-admin)}
+.v3-site :is(.admin-sidebar,.admin-side,.ckp-side) :is(h2,h3){color:white}
+.v3-site .ckp-hero{background:linear-gradient(115deg,var(--civic-deep),var(--civic-teal))}
+.v3-site .ckp-hero h1{color:white}
+.v3-site :is(.ckp-content,.admin-workspace,.ckp-workspace){min-width:0;overflow-wrap:anywhere}
+.v3-site :is(.ckp-workspace,.admin-workspace,.detail-copy) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;border-color:#afc6be}
+.v3-site :is(.ckp-workspace,.admin-workspace) :is(td,th){padding:8px 10px;vertical-align:top}
+.v3-site :is(.ckp-workspace,.admin-workspace) :is(th){background:#eaf4ef;color:var(--civic-deep)}
+.v3-site .civic-table-scroll{overflow-x:auto;max-width:100%}
+.v3-site .civic-photo-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;margin:16px 0}
+.v3-site .civic-photo-gallery a{position:relative;display:block;border-radius:12px;overflow:hidden;background:#e9f1ed}
+.v3-site .civic-photo-gallery img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.v3-site .civic-photo-gallery span{position:absolute;bottom:8px;right:8px;background:#084840;color:white;padding:6px 9px;border-radius:8px;font-weight:650}
+.v3-site .civic-photo-dialog{color:white;background:#10242c;border:0;border-radius:18px;width:min(94vw,960px);max-height:94vh;max-height:94dvh;padding:12px}
+.v3-site .civic-photo-dialog::backdrop{background:#071c23db}
+.v3-site .civic-photo-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.v3-site .civic-photo-toolbar button{padding:8px 10px;border:1px solid #86a69a;border-radius:8px;color:white;background:#233e44;cursor:pointer}
+.v3-site .civic-photo-toolbar button:disabled{opacity:.55;cursor:default}
+.v3-site .civic-photo-viewport{overflow:auto;max-height:70vh;max-height:70dvh}
+.v3-site .civic-photo-viewport img{display:block;width:100%;max-height:68vh;object-fit:contain}
+.v3-site .civic-photo-viewport img.is-zoomed{width:180%;max-width:none;max-height:none}
+@media(max-width:760px){
+ .v3-site .ck-hero{grid-template-columns:1fr}
+ .v3-site .ck-hero-image{min-height:0;max-height:240px}
+ .v3-site .ck-civic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v3-site .ck-hero-copy{padding:22px}
+ .v3-site .ck-hero .ck-hero-actions>a{white-space:normal}
+}
+.v3-site .ck-pub .ck-pub-hero{background:var(--civic-deep)}
+.v3-site .ck-pub .ck-pub-hero h1{color:white}
+.v3-site .ck-pub .ck-pub-tabs [aria-current=page]{background:var(--civic-teal);color:white}
+.v3-site .ckp-inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}

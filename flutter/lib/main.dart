@@ -1369,7 +1369,32 @@ class ReportForm extends StatefulWidget{final String kind;const ReportForm({supe
 class _ReportState extends State<ReportForm>{final address=TextEditingController(),phone=TextEditingController(),notes=TextEditingController();String? photo;bool sending=false;double progress=0;
  @override void dispose(){address.dispose();phone.dispose();notes.dispose();super.dispose();}
  Future<void> send()async{if(address.text.trim().isEmpty||notes.text.trim().isEmpty||photo==null){notify(context,'Lengkapi alamat, keterangan dan foto',error:true);return;}setState(()=>sending=true);try{await api.upload('report',{'kind':widget.kind,'address':address.text,'phone':phone.text,'notes':notes.text},{'photo':[photo!]},progress:(p){if(mounted)setState(()=>progress=p);});if(mounted)notify(context,'Laporan dikirim dan menunggu konfirmasi Admin Utama.');}catch(e){if(mounted)notify(context,'$e',error:true);}finally{if(mounted)setState(()=>sending=false);}}
- @override Widget build(BuildContext c)=>ListView(padding:const EdgeInsets.all(14),children:[Field('Alamat / Lokasi',address),Field('Nomor telepon',phone),Field('Keterangan kegiatan / hasil pemantauan',notes,lines:5),PhotoInput(label:'Foto bukti kegiatan',onChanged:(f)=>photo=f),if(sending)...[LinearProgressIndicator(value:progress),Text('${(progress*100).round()}%')],FilledButton(onPressed:sending?null:send,child:const Text('Kirim Laporan'))]);
+ @override Widget build(BuildContext c) => ListView(
+  padding: const EdgeInsets.fromLTRB(12, 10, 12, 72),
+  children: [
+   const V6Section(title: 'Lokasi dan kegiatan'),
+   V6Panel(child: Column(children: [
+    Field('Alamat / Lokasi', address),
+    Field('Nomor telepon', phone),
+    Field('Uraian kegiatan', notes, lines: 4),
+   ])),
+   const SizedBox(height: 12),
+   const V6Section(title: 'Dokumentasi'),
+   V6Panel(child: PhotoInput(label: 'Foto bukti kegiatan', onChanged: (f) => photo = f)),
+   const SizedBox(height: 12),
+   if (sending) ...[
+    LinearProgressIndicator(value: progress),
+    Text('${(progress * 100).round()}%'),
+    const SizedBox(height: 8),
+   ],
+   FilledButton.icon(
+    onPressed: sending ? null : send,
+    icon: const Icon(Icons.send_outlined),
+    label: Text(sending ? 'Mengirim…' : 'Kirim laporan'),
+   ),
+  ],
+ );
+
 }
 class HistoryPage extends StatefulWidget{const HistoryPage({super.key});@override State<HistoryPage> createState()=>_HistoryState();}
 class _HistoryState extends State<HistoryPage>{Future<Map<String,dynamic>>? future;

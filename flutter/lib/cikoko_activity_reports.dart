@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'cikoko_v6_showcase.dart';
 
 const activityCategories = <String, String>{
   'jumantik': 'Pemantauan Jumantik',
@@ -171,27 +172,53 @@ class _CikokoActivityReportsState extends State<CikokoActivityReports> {
 
   Widget reportCard(Map<String, dynamic> row) {
     final label = activityCategories[row['category']] ?? 'Laporan kegiatan';
-    return Card(child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(public ? row['title'].toString() : label,
-          style: Theme.of(context).textTheme.titleMedium),
-        Text(public ? '$label · ${row['published_at']}'
-          : '#${row['id']} · ${status(row)} · ${row['created_at']}'),
-        if (public) Text(row['summary'].toString()),
-        if (admin) ...[
-          if (row['report_text'] != null) Text(row['report_text'].toString()),
-          Wrap(spacing: 8, children: [
-            TextButton(onPressed: () => decide(row, 'publish'),
-              child: const Text('Konfirmasi & terbitkan')),
-            TextButton(onPressed: () => decide(row, 'reject'), child: const Text('Tolak')),
-            if (row['published_at'] != null)
-              TextButton(onPressed: () => decide(row, 'withdraw'),
-                child: const Text('Tarik publikasi')),
+    final state = public ? 'Terbit' : status(row);
+    final (wash, ink) = switch (state) {
+      'Terbit' => (const Color(0xFFE7F6EF), const Color(0xFF00675D)),
+      'Ditolak' => (const Color(0xFFFFE9E6), const Color(0xFF962D27)),
+      _ => (const Color(0xFFFFF0D2), const Color(0xFF684404)),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Icon(Icons.fact_check_outlined, color: V6.blue, size: 18),
+            Text(label, style: Theme.of(context).textTheme.titleMedium),
+            DecoratedBox(
+              decoration: BoxDecoration(color: wash, borderRadius: V6.radius(30)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Text(state, style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 11)),
+              ),
+            ),
           ]),
-        ],
-      ]),
-    ));
+          const SizedBox(height: 4),
+          Text(public ? '${row['published_at'] ?? ''}' : '#${row['id']} · ${row['created_at'] ?? ''}',
+            style: Theme.of(context).textTheme.bodySmall),
+          if (public) ...[
+            const SizedBox(height: 8),
+            Text(row['title'].toString(), style: Theme.of(context).textTheme.titleMedium),
+            Text(row['summary'].toString()),
+          ],
+          if (admin) ...[
+            if (row['report_text'] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(row['report_text'].toString()),
+              ),
+            Wrap(spacing: 6, children: [
+              TextButton(onPressed: () => decide(row, 'publish'),
+                child: const Text('Konfirmasi & terbitkan')),
+              TextButton(onPressed: () => decide(row, 'reject'), child: const Text('Tolak')),
+              if (row['published_at'] != null)
+                TextButton(onPressed: () => decide(row, 'withdraw'),
+                  child: const Text('Tarik publikasi')),
+            ]),
+          ],
+        ]),
+      ),
+    );
   }
 
   @override

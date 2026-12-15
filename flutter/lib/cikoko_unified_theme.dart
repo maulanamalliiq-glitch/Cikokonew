@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'cikoko_design_tokens.dart';
 
-/// Pixel vocabulary taken from the approved Cikoko V4 app showcase:
-/// white surfaces, navy text, thin blue borders, compact dimensions.
+/// Shared surfaces, compact controls, and role-aware accents.
 abstract final class CikokoPalette {
  static const navy=CikokoDesign.ink;
- static const dark=Color(0xFF081A3B);
+ static const dark=Color(0xFF104539);
  static const surface=Colors.white;
  static const background=CikokoDesign.paper;
- static const soft=Color(0xFFE9F1FF);
+ static const soft=Color(0xFFE7F6EF);
  static const muted=CikokoDesign.muted;
  static const border=CikokoDesign.line;
 }
@@ -43,7 +42,7 @@ ThemeData cikokoUnifiedTheme([CikokoRoleColors colors = CikokoDesign.warga]){
    backgroundColor:Colors.white,foregroundColor:navy,
    surfaceTintColor:Colors.transparent,elevation:0,
    toolbarHeight:58,titleSpacing:10,centerTitle:false,
-   titleTextStyle:TextStyle(fontSize:15.5,color:navy,fontWeight:FontWeight.w800),
+   titleTextStyle:TextStyle(fontSize:17,color:navy,fontWeight:FontWeight.w800),
    iconTheme:IconThemeData(color:navy,size:22)),
   cardTheme:CardThemeData(color:Colors.white,surfaceTintColor:Colors.transparent,
     elevation:0,margin:const EdgeInsets.symmetric(vertical:4),
@@ -52,7 +51,7 @@ ThemeData cikokoUnifiedTheme([CikokoRoleColors colors = CikokoDesign.warga]){
     isDense:true,filled:true,fillColor:Colors.white,
     labelStyle:const TextStyle(color:navy,fontSize:12),
     hintStyle:const TextStyle(color:CikokoPalette.muted,fontSize:12),
-    contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:15),
+    contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
     prefixIconColor:blue,
     border:input,enabledBorder:input,
     focusedBorder:input.copyWith(borderSide:BorderSide(color:blue,width:1.4))),
@@ -94,9 +93,9 @@ ThemeData cikokoUnifiedTheme([CikokoRoleColors colors = CikokoDesign.warga]){
   textTheme:const TextTheme(
     headlineSmall:TextStyle(color:navy,fontSize:22,fontWeight:FontWeight.w900),
     titleLarge:TextStyle(color:navy,fontSize:18,fontWeight:FontWeight.w800),
-    titleMedium:TextStyle(color:navy,fontSize:14,fontWeight:FontWeight.w800),
+    titleMedium:TextStyle(color:navy,fontSize:15,fontWeight:FontWeight.w800),
     bodyLarge:TextStyle(color:navy,fontSize:13),
-    bodyMedium:TextStyle(color:navy,fontSize:12),
-    bodySmall:TextStyle(color:CikokoPalette.muted,fontSize:10.8)),
+    bodyMedium:TextStyle(color:navy,fontSize:13),
+    bodySmall:TextStyle(color:CikokoPalette.muted,fontSize:12)),
  );
 }

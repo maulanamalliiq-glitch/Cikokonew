@@ -16,7 +16,7 @@ const CK_PORTAL_BANK_ACTIONS = [
 function ck_portal_actions(): array {
     // Method whitelist. A newly added API action is not automatically web-accessible.
     $get = [
-      'me','permissions','foundation_status','history','events','chat','chat_inbox','chat_threads',
+      'me','permissions','foundation_status','history','activity_mine','events','chat','chat_inbox','chat_threads',
       'admin_reports','officer_reports','officer_report_detail','officer_report_photo',
       'officer_waris','territory_monitoring','archives','role_permissions',
       'accounts_list','admin_push_diagnostics','admin_push_accounts',
@@ -150,7 +150,11 @@ function ck_portal_gateway(): never {
         $parameters=['action'=>CK_PORTAL_BANK_ACTIONS[$action]??$action]+$parameters;
         // PPSU memakai endpoint v211.php di aplikasi; hanya empat aksi di whitelist.
         $script=isset(CK_PORTAL_BANK_ACTIONS[$action])?'bank_sampah_2610.php':
-            (str_starts_with($action,'v211_ppsu_')?'v211.php':'index.php');
+            match (true) {
+                $action==='activity_mine' => 'activity_reports.php',
+                str_starts_with($action,'v211_ppsu_') => 'v211.php',
+                default => 'index.php',
+            };
         $url=ck_portal_api_origin().'/mobile-api/'.$script.'?'.http_build_query($parameters,'','&',PHP_QUERY_RFC3986);
         $curl=curl_init($url);
         curl_setopt_array($curl,[

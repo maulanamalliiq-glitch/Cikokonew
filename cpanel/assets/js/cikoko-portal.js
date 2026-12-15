@@ -590,7 +590,9 @@ function makeTable(rows,limit=150){
  const module=selected?.dataset.module||'';
  const preferredColumns=module==='rt-rw'
    ? ['id','applicant_name','subject','rt','rw','status','created_at']
-   : module==='boarding'
+   : module==='activity-history'
+     ? ['id','category','status','created_at','published_at']
+     : module==='boarding'
      ? ['name','address','rt','rw','manager_name','manager_phone','verified']
      : [];
  const columns=preferredColumns.length
@@ -601,13 +603,46 @@ function makeTable(rows,limit=150){
  table.append(node('thead'));table.tHead.append(tr);
  const body=node('tbody');
  objectRows.slice(0,limit).forEach(row=>{
-   const line=node('tr');for(const key of columns)line.append(node('td',valueText(row[key])));
+   const line=node('tr');for(const key of columns){
+     const activityStatus={masuk:'Menunggu konfirmasi',proses:'Dalam pemeriksaan',selesai:'Selesai',ditolak:'Ditolak',revisi:'Perlu perbaikan'};
+     const value=module==='activity-history'&&key==='status'
+       ? (row.published_at?'Terbit':activityStatus[row.status]??valueText(row.status))
+       : valueText(row[key]);
+     line.append(node('td',value));
+   }
    const cell=node('td');const trigger=b('Lihat detail',()=>openPortalLightbox(row),'ckp-detail-open');
    trigger.setAttribute('aria-label','Lihat detail '+String(row.name||row.applicant_name||row.title||row.id||'data'));
    cell.append(trigger);line.append(cell);body.append(line);
  });table.append(body);scroll.append(table);
  if(rows.length>limit)scroll.append(node('p',`Menampilkan ${limit} dari ${rows.length} data yang diterima.`, 'ckp-hint'));
  return scroll;
+}
+function showActivityHistory(data){
+ clear(workspace);
+ exportRows=Array.isArray(data.items)?data.items:[];
+ exportButton.hidden=!exportRows.length;
+ workspace.append(makeTable(exportRows));
+ const category=selected;
+ let offset=0;
+ const buttons=node('div',null,'ckp-inline-actions');
+ function addPageControls(response){
+   clear(buttons);
+   const move=async newOffset=>{
+     try{
+       const page=await request('activity_mine','GET',null,{offset:String(newOffset)});
+       if(selected!==category||!buttons.isConnected)return;
+       offset=newOffset;
+       exportRows=Array.isArray(page.items)?page.items:[];
+       exportButton.hidden=!exportRows.length;
+       workspace.replaceChild(makeTable(exportRows),workspace.firstChild);
+       addPageControls(page);
+     }catch(error){show(error.message,true);}
+   };
+   if(offset>0)buttons.append(b('Sebelumnya',()=>move(Math.max(0,offset-50))));
+   if(Number.isInteger(response.next_offset))buttons.append(b('Berikutnya',()=>move(response.next_offset)));
+ }
+ workspace.append(buttons);
+ addPageControls(data);
 }
 function showData(data){
  lastResponse=data;clear(workspace);exportRows=extractRows(data)||[];exportButton.hidden=!exportRows.length;
@@ -1388,7 +1423,7 @@ async function openSelected(){if(!selected||selected.hidden)return;const generat
  exportRows=[];exportButton.hidden=true;if(selected.dataset.module==='overview'){await overviewPanel();return;} if(selected.dataset.module==='verification-center'){await unifiedReviewCenter();return;} if(!action){const id=selected.dataset.module;reportForm(id.startsWith('report-')?id.slice(7):'');return;}
  try{const params={};if(['pjlp_self_dashboard','pjlp_monitor_dashboard','pppk_staff_attendance_me'].includes(action))params.month=safeDate();
    const data=await request(action,'GET',null,params);if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;if(selected.dataset.module==='account-admin')accountManager(data);
-   else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else if(selected.dataset.module==='lpj-recap')civicRecap(data);else showData(data);
+   else if(selected.dataset.module==='role-access')rolesManager(data);else if(selected.dataset.module==='pjlp-sick-admin')sickAdminPanel(data);else if(selected.dataset.module==='lpj-recap')civicRecap(data);else if(selected.dataset.module==='activity-history')showActivityHistory(data);else showData(data);
    root.querySelector('#ckp-api-status').textContent='Izin berhasil dimuat';
  }catch(err){if(generation!==loadGeneration||selected!==target||!workspace.isConnected)return;clear(workspace);workspace.append(node('p','Data tidak dapat dimuat: '+err.message,'ckp-error'));root.querySelector('#ckp-api-status').textContent='Perlu pemeriksaan';}
 }

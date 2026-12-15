@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 typedef CikokoRoleColors = ({Color accent, Color end, Color wash});
 
 abstract final class CikokoDesign {
-  static const ink = Color(0xFF13234A);
-  static const muted = Color(0xFF465977);
-  static const line = Color(0xFFDCE5F5);
-  static const paper = Color(0xFFF5F7FF);
-  static const teal = Color(0xFF087064);
+  static const ink = Color(0xFF142B39);
+  static const muted = Color(0xFF49626E);
+  static const line = Color(0xFFD6E5E0);
+  static const paper = Color(0xFFF4F9F6);
+  static const teal = Color(0xFF00675D);
   static const amber = Color(0xFF96440C);
   static const purple = Color(0xFF5B32A4);
 
   static const CikokoRoleColors warga = (
-    accent: Color(0xFF164BBF),
-    end: Color(0xFF3F37B2),
-    wash: Color(0xFFE9F1FF),
+    accent: Color(0xFF00675D),
+    end: Color(0xFF084840),
+    wash: Color(0xFFE7F6EF),
   );
   static const CikokoRoleColors pjlp = (
     accent: Color(0xFF087064),
@@ -33,8 +33,8 @@ abstract final class CikokoDesign {
     wash: Color(0xFFFFF0DF),
   );
   static const CikokoRoleColors admin = (
-    accent: Color(0xFF293B86),
-    end: Color(0xFF4C3093),
-    wash: Color(0xFFEFEDFF),
+    accent: Color(0xFF25376C),
+    end: Color(0xFF303F77),
+    wash: Color(0xFFECF0FF),
   );
 }

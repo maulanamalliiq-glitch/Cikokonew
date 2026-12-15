@@ -9,6 +9,7 @@ $role=(string)$actor['user_role'];
 $isSuper=$role==='admin';
 $catalog=[
  ['id'=>'overview','title'=>'Ringkasan dashboard','desc'=>'Akses cepat ke semua laporan dan layanan yang diizinkan','action'=>'','roles'=>'*','group'=>'Ringkasan'],
+ ['id'=>'activity-history','title'=>'Status laporan kegiatan','desc'=>'Lihat status konfirmasi laporan dari website dan Android','action'=>'activity_mine','roles'=>'*','group'=>'Laporan'],
  ['id'=>'history','title'=>'Riwayat laporan saya','desc'=>'Riwayat permohonan dan laporan yang dikirim dari website/Android','action'=>'history','roles'=>'*','group'=>'Laporan'],
  ['id'=>'send-report','title'=>'Buat laporan kegiatan','desc'=>'Kirim laporan dengan foto bukti melalui layanan API yang sama','action'=>'','roles'=>'*','group'=>'Laporan'],
  ['id'=>'jumantik-recap','title'=>'Rekap & Verifikasi Jumantik RT/RW','desc'=>'Laporan masuk, foto, filter wilayah, dan persetujuan publikasi khusus Super Admin','action'=>'','roles'=>['admin'],'group'=>'Laporan'],

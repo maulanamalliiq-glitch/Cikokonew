@@ -17,19 +17,34 @@ v3_page_start('Beranda','home');
 <section class="ck-hero" id="beranda" aria-labelledby="ck-main-title">
  <div class="ck-hero-copy">
   <p class="ck-eyebrow"><span class="ck-live-dot" aria-hidden="true"></span> Pemerintah Kota Administrasi Jakarta Selatan</p>
-  <div class="ck-hero-tag"><span aria-hidden="true">⌂</span> Layanan Digital Kelurahan Cikoko</div>
-  <h1 id="ck-main-title">Kelurahan <em>Cikoko</em><span>Kecamatan Pancoran</span></h1>
-  <p>Informasi, pelayanan masyarakat, berita wilayah, pendataan kos, dan inovasi kelurahan dalam satu portal yang mudah digunakan.</p>
-  <div class="ck-hero-actions"><a class="button button-primary" href="#layanan">Jelajahi Layanan <span aria-hidden="true">↗</span></a><a class="button ck-button-light" href="<?=v3_h($accountHref)?>">Buka Akun <span aria-hidden="true">→</span></a></div>
-  <div class="ck-hero-foot"><span><b>01</b> Informasi jelas</span><span><b>02</b> Layanan terarah</span><span><b>03</b> Data terverifikasi</span></div>
+  <h1 id="ck-main-title">Layanan warga<br> dalam satu tempat</h1>
+  <p>Ajukan layanan, kirim laporan, dan ikuti kegiatan Kelurahan Cikoko.</p>
+  <div class="ck-hero-actions">
+   <a class="button button-primary" href="<?=v3_h($accountHref)?>">Kirim Laporan</a>
+   <a class="button ck-button-light" href="<?=v3_h(v3_logged_in()&&!is_admin()?v3_path('akun?module=activity-history'):$accountHref)?>">Cek Status</a>
+  </div>
  </div>
  <div class="ck-hero-image"><img src="<?=v3_h($heroUrl)?>" alt="Kantor dan wilayah Kelurahan Cikoko" fetchpriority="high"><div class="ck-hero-photo-label"><span class="ck-icon-glass">⌖</span><span><b>Kelurahan Cikoko</b><small>Pancoran · Jakarta Selatan</small></span><span aria-hidden="true">↗</span></div></div>
 </section>
-<section class="ck-quick-links" aria-label="Akses cepat Cikoko Smart">
- <a href="#pengumuman"><span class="ck-quick-icon">▧</span><span><b>Pengumuman</b><small>Agenda dan informasi</small></span><span aria-hidden="true">↗</span></a>
- <a href="#berita"><span class="ck-quick-icon">▤</span><span><b>Berita Terbaru</b><small>Kegiatan wilayah</small></span><span aria-hidden="true">↗</span></a>
- <a href="#layanan"><span class="ck-quick-icon">▦</span><span><b>Layanan Warga</b><small>Akses terpadu</small></span><span aria-hidden="true">↗</span></a>
- <a href="<?=v3_h(v3_path('kos'))?>"><span class="ck-quick-icon">⌂</span><span><b>Rumah Kos</b><small>Data terverifikasi</small></span><span aria-hidden="true">↗</span></a>
+<section class="ck-section ck-civic-services" aria-labelledby="ck-civic-heading">
+ <div class="ck-section-heading"><h2 id="ck-civic-heading">Layanan Warga</h2><a href="#layanan" class="ck-text-link">Katalog layanan ↗</a></div>
+ <div class="ck-civic-grid">
+ <?php foreach ([
+    ['♀','Jumantik Mandiri',v3_path('jumantik-mandiri')],
+    ['◎','Jumantik RT/RW',v3_path('jumantik-rt-rw')],
+    ['✦','Kerja Bakti',v3_logged_in()&&!is_admin()?v3_path('akun?module=report-kerja_bakti'):$accountHref],
+    ['▤','Laporan Warga',v3_logged_in()&&!is_admin()?v3_path('akun?module=send-report'):$accountHref],
+    ['♻','Bank Sampah',$accountHref],
+    ['▧','Pelayanan Surat',$accountHref],
+    ['◫','Laporan Petugas',$accountHref],
+ ] as [$glyph,$name,$destination]):?>
+  <a href="<?=v3_h($destination)?>"><span aria-hidden="true"><?=v3_h($glyph)?></span><strong><?=v3_h($name)?></strong></a>
+ <?php endforeach;?>
+  <button type="button" data-open-chat><span aria-hidden="true">…</span><strong>Hubungi Petugas</strong></button>
+ </div>
+</section>
+<section class="ck-section" aria-labelledby="publikasi-kegiatan-heading">
+ <div class="ck-section-heading"><div><h2 id="publikasi-kegiatan-heading">Publikasi Kegiatan Kelurahan</h2><p>Lihat hasil Kerja Bakti, Jumantik, dan laporan kegiatan yang sudah dikonfirmasi.</p></div><a href="<?=v3_h(v3_path('publikasi-kegiatan'))?>">Lihat publikasi ↗</a></div>
 </section>
 <section class="ck-section ck-announcements" id="pengumuman" aria-labelledby="announcement-heading">
  <div class="ck-section-heading"><div><div class="ck-overline">AGENDA & INFORMASI WARGA</div><h2 id="announcement-heading">Pengumuman Kelurahan</h2><p>Informasi terbaru yang diterbitkan oleh pengelola website.</p></div><span class="ck-caption-chip">Info resmi</span></div>
@@ -64,9 +79,7 @@ v3_page_start('Beranda','home');
 <section class="ck-section" id="kos" aria-labelledby="kos-heading"><div class="ck-section-heading"><div><div class="ck-overline">PENDATAAN WILAYAH</div><h2 id="kos-heading">Rumah Kos Terverifikasi</h2><p>Hanya rumah kos yang telah dinyatakan terverifikasi dan dipublikasikan oleh petugas.</p></div><a class="ck-text-link" href="<?=v3_h(v3_path('kos'))?>">Lihat semua kos ↗</a></div>
 <div class="ck-api-message" id="ck-kos-status" role="status">Memuat data kos terverifikasi…</div><div class="ck-horizontal-cards ck-kos-track" id="ck-kos-preview" data-kos-list data-limit="4"></div>
 </section>
-<section class="ck-section" aria-labelledby="publikasi-kegiatan-heading">
- <div class="ck-section-heading"><div><h2 id="publikasi-kegiatan-heading">Publikasi Kegiatan Kelurahan</h2><p>Lihat hasil Kerja Bakti, Jumantik, dan laporan kegiatan yang sudah dikonfirmasi.</p></div><a href="<?=v3_h(v3_path('publikasi-kegiatan'))?>">Lihat publikasi ↗</a></div>
-</section>
+
 <section class="ck-section" id="berita-jumantik" aria-labelledby="jumantik-heading"><div class="ck-section-heading"><div><div class="ck-overline">LINGKUNGAN SEHAT</div><h2 id="jumantik-heading">Berita Jumantik Cikoko</h2><p>Hasil pemantauan jentik Jumantik RT/RW yang sudah diperiksa oleh Super Admin.</p></div><a class="ck-text-link" href="<?=v3_h(v3_path('berita-jumantik'))?>">Lihat semua berita Jumantik ↗</a></div>
 <div class="ckj-tiles"><?php foreach(ckj_public_items(3) as $item):?><article class="ckj-card ckj-story"><img src="<?=v3_h($item['photo_url'])?>" alt="Dokumentasi Jumantik Cikoko" loading="lazy"><div><small>RT <?=v3_h($item['rt'])?> / RW <?=v3_h($item['rw'])?></small><h2>Pemeriksaan Jumantik <?=v3_h(date('d M Y',strtotime((string)$item['tanggal'])))?></h2><p>Jentik: <?=v3_h($item['jentik']==='ada'?'Ada':'Tidak')?></p></div></article><?php endforeach;?></div>
 <?php if(!ckj_public_items(1)):?><div class="ckj-card"><p>Belum ada Berita Jumantik yang diterbitkan.</p></div><?php endif;?></section>

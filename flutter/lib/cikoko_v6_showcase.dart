@@ -13,9 +13,9 @@ import 'cikoko_sdui_2620.dart';
 /// Keep server values and permissions as the source of truth: no demo reports or fake service data.
 abstract final class V6 {
  static const ink=CikokoDesign.ink;
- static const blue=Color(0xFF0967E7);
- static const blueDark=Color(0xFF054BA8);
- static const pale=Color(0xFFE9F3FF);
+ static const blue=Color(0xFF00675D);
+ static const blueDark=Color(0xFF084840);
+ static const pale=Color(0xFFE7F6EF);
  static const background=CikokoDesign.paper;
  static const border=CikokoDesign.line;
  static const secondary=CikokoDesign.muted;
@@ -196,7 +196,7 @@ class V6Hero extends StatelessWidget{
     borderRadius:V6.radius(17),
     gradient:const LinearGradient(
       begin:Alignment.topLeft,end:Alignment.bottomRight,
-      colors:[Color(0xFF102655),Color(0xFF164BBF),Color(0xFF135679)]),
+      colors:[Color(0xFF073F37),Color(0xFF00675D),Color(0xFF176A53)]),
     boxShadow:const [BoxShadow(color:Color(0x240B66BD),blurRadius:17,offset:Offset(0,7))]),
   child:Stack(children:[
    const Positioned(left:0,right:0,bottom:0,
@@ -212,16 +212,16 @@ class V6Hero extends StatelessWidget{
        :Image.asset('assets/kantor-cikoko.jpg',fit:BoxFit.cover)))),
    const Positioned(top:0,bottom:0,right:110,width:85,child:DecoratedBox(
      decoration:BoxDecoration(gradient:LinearGradient(colors:[
-       Color(0x00096CDE),Color(0xFF096BDF)],begin:Alignment.centerRight,
+       Color(0x0000675D),Color(0xFF00675D)],begin:Alignment.centerRight,
        end:Alignment.centerLeft)))),
    Padding(padding:const EdgeInsets.fromLTRB(16,16,112,16),child:Column(
      mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Cikoko Smart',maxLines:1,overflow:TextOverflow.ellipsis,
         style:TextStyle(fontWeight:FontWeight.w900,color:Colors.white,fontSize:16.5)),
       const SizedBox(height:4),
-      const Text('Layanan Digital\nKelurahan Cikoko',maxLines:2,
+      const Text('Layanan warga dalam satu tempat',maxLines:2,
         overflow:TextOverflow.ellipsis,
-        style:TextStyle(color:Colors.white,fontSize:13.2,height:1.17,
+        style:TextStyle(color:Colors.white,fontSize:17,height:1.13,
           fontWeight:FontWeight.w800)),
       const SizedBox(height:5),
       const Text('Kecamatan Pancoran · Jakarta Selatan',
@@ -231,7 +231,7 @@ class V6Hero extends StatelessWidget{
       FilledButton(
         onPressed:onServices,
         style:FilledButton.styleFrom(
-          backgroundColor:Colors.white,foregroundColor:V6.blueDark,
+          backgroundColor:const Color(0xFFFFD779),foregroundColor:V6.ink,
           padding:const EdgeInsets.symmetric(horizontal:11),
           shape:RoundedRectangleBorder(borderRadius:V6.radius(9))),
         child:const Text('Ajukan Layanan  →',
@@ -475,9 +475,9 @@ class V6Home extends StatelessWidget{
   return CikokoUiHome2620(
     onRefresh: reload,
     defaultOrder: const [
-      'hero', 'news', 'announcement', 'bank_annual', 'letters',
-      'integrated_services', 'boarding', 'innovation',
-      'activity', 'shortcuts', 'reviews',
+      'hero', 'letters', 'integrated_services', 'activity', 'news',
+      'announcement', 'bank_annual', 'boarding', 'innovation',
+      'shortcuts', 'reviews',
     ],
     childrenByKey: {
       'hero': V6Hero(
