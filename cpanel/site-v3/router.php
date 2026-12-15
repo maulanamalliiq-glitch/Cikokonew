@@ -2,6 +2,12 @@
 declare(strict_types=1);
 require_once __DIR__.'/bootstrap.php';
 $path=trim((string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH),'/');
+if($path==='cikoko.webmanifest'){
+ header('Content-Type: application/manifest+json; charset=utf-8');
+ header('Cache-Control: public, max-age=3600');
+ readfile(dirname(__DIR__).'/cikoko.webmanifest');
+ exit;
+}
 $aliases=['index.php'=>'home','login.php'=>'login','masuk'=>'login','daftar.php'=>'daftar','register'=>'daftar','logout.php'=>'keluar','logout'=>'keluar','keluar'=>'keluar','portal.php'=>'akun','akun'=>'akun','admin.php'=>'admin','admin'=>'admin','ahli-waris/index.php'=>'waris','profil'=>'profil','layanan'=>'layanan','berita'=>'berita','informasi'=>'berita','pengumuman'=>'berita','inovasi'=>'inovasi','kontak'=>'kontak','kabar'=>'kabar','kos'=>'kos','ulasan'=>'ulasan','status-integrasi'=>'status-integrasi','dashboard'=>'akun','kantor'=>'kantor','kantor-api'=>'kantor-api'];
 if(isset($aliases[$path])){
  $target=$aliases[$path];

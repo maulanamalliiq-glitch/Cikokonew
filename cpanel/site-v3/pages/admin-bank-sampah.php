@@ -40,7 +40,6 @@ try {
   <p data-bank-load-status role="status">Memuat anggota dan arsip…</p>
 </div>
 <script src="<?=v3_h(v3_path('assets/js/cikoko-bank-admin-2633.js'))?>" defer></script>
-<link rel="stylesheet" href="<?=v3_h(v3_path('assets/cikoko-bank-admin-2633.css'))?>">
 <h3>Transaksi per sesi</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Tanggal</th><th>Status</th><th>Entri</th><th>Berat</th><th>Nominal</th><th>Catatan</th></tr></thead><tbody>
 <?php foreach($bsSessions as $s):?><tr><td><?=v3_h($s['session_date'])?></td><td><?=v3_h($s['status'])?></td><td><?=number_format((int)$s['entries'],0,',','.')?></td><td><?=number_format((float)$s['kg'],3,',','.')?> kg</td><td>Rp <?=number_format((int)$s['rp'],0,',','.')?></td><td><?=v3_h($s['note'])?></td></tr><?php endforeach;?>
 <?php if(!$bsSessions):?><tr><td colspan="6">Belum ada sesi pada tabel transaksi aktif.</td></tr><?php endif;?></tbody></table></div>

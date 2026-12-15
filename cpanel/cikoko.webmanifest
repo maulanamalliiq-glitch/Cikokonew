@@ -9,7 +9,7 @@
   "theme_color": "#084840",
   "background_color": "#f4f9f6",
   "icons": [
-    {"src":"assets/cikoko-icon-192.png","sizes":"192x192","type":"image/png"},
-    {"src":"assets/cikoko-icon-512.png","sizes":"512x512","type":"image/png"}
+    {"src":"assets/images/cikoko-icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"assets/images/cikoko-icon-512.png","sizes":"512x512","type":"image/png"}
   ]
 }

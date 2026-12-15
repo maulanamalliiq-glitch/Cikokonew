@@ -26,7 +26,7 @@ function v3_page_start(string $title,string $active=''): void {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#084840">
 <link rel="manifest" href="<?=v3_h(v3_path('cikoko.webmanifest'))?>">
-<link rel="apple-touch-icon" href="<?=v3_h(v3_path('assets/cikoko-icon-192.png'))?>">
+<link rel="apple-touch-icon" href="<?=v3_h(v3_path('assets/images/cikoko-icon-192.png'))?>">
 <meta name="description" content="Kelurahan Cikoko, Kecamatan Pancoran. Layanan warga, berita, rumah kos terverifikasi, inovasi, dan informasi Cikoko Smart.">
 <title><?=v3_h($title)?> · Cikoko Smart · Kelurahan Cikoko</title>
 <?php // Website komplet: CSS dibaca langsung dari filesystem (tidak bergantung URL/static routing).
@@ -42,7 +42,10 @@ function v3_page_start(string $title,string $active=''): void {
 <?php $ckjCss=dirname(__DIR__).'/assets/css/cikoko-jumantik-2605.css';
  if(is_file($ckjCss)&&is_readable($ckjCss)){echo '<style id="ckj-2605">'.str_ireplace('</style','<\/style',(string)file_get_contents($ckjCss)).'</style>';}
 ?>
-<?php foreach (['cikoko-design-tokens.css','cikoko-redesign-2636.css'] as $themeAsset) {
+<?php foreach ([
+    'cikoko-design-tokens.css','cikoko-design.css',
+    'cikoko-bank-admin-2633.css','cikoko-activity-public.css','cikoko-redesign-2636.css',
+] as $themeAsset) {
     $themeFile=dirname(__DIR__).'/assets/'.$themeAsset;
     if (is_readable($themeFile)) {
         echo '<style>'.str_ireplace('</style','<\/style',(string)file_get_contents($themeFile)).'</style>';

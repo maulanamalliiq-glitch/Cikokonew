@@ -48,7 +48,6 @@ try {
 $title=$manage?'Konfirmasi Publikasi Laporan':'Publikasi Kegiatan Kelurahan';
 v3_page_start($title);
 ?>
-<link rel="stylesheet" href="<?=v3_h(v3_path('assets/cikoko-activity-public.css'))?>">
 <main id="main" class="ck-pub">
     <header class="ck-pub-hero">
         <h1><?=v3_h($title)?></h1>
