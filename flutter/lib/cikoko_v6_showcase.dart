@@ -475,9 +475,9 @@ class V6Home extends StatelessWidget{
   return CikokoUiHome2620(
     onRefresh: reload,
     defaultOrder: const [
-      'hero', 'letters', 'integrated_services', 'activity', 'news',
-      'announcement', 'bank_annual', 'boarding', 'innovation',
-      'shortcuts', 'reviews',
+      'hero', 'news', 'announcement', 'bank_annual', 'letters',
+      'integrated_services', 'boarding', 'innovation',
+      'activity', 'shortcuts', 'reviews',
     ],
     childrenByKey: {
       'hero': V6Hero(
