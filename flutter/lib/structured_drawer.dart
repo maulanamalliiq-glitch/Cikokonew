@@ -134,6 +134,14 @@ class CikokoStructuredDrawer extends StatefulWidget {
 
 class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
   String? _expanded;
+  String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -160,7 +168,7 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
   Widget _homeTile() {
     final active = widget.currentRoute == 'Dashboard';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 7),
+      padding: const EdgeInsets.fromLTRB(10, 5, 10, 3),
       child: Material(
         color: active ? const Color(0xffe4efff) : Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -184,7 +192,7 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
     final expanded = _expanded == group.id;
     final active = group.features.any((f) => f.route == widget.currentRoute);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 3, 12, 3),
+      padding: const EdgeInsets.fromLTRB(10, 1, 10, 1),
       child: Column(children: [
         Material(
           color: expanded || active ? const Color(0xffeaf2fd) : Colors.transparent,
@@ -196,7 +204,7 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
               _expanded = expanded ? null : group.id;
             }),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(children: [
                 Icon(group.icon, size: 21,
                     color: expanded || active ? _blue : _muted),
@@ -243,8 +251,15 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
 
   Widget _submenu(RoleFeature feature) {
     final active = feature.route == widget.currentRoute;
+    final hasBoth = widget.allowedFeatures.any((f) => f.route == 'Laporan Kegiatan') &&
+        widget.allowedFeatures.any((f) => f.route == 'Laporan Kegiatan Admin');
+    final title = !hasBoth ? feature.title : switch (feature.route) {
+      'Laporan Kegiatan' => 'Buat Laporan Kegiatan',
+      'Laporan Kegiatan Admin' => 'Tinjau Laporan Kegiatan',
+      _ => feature.title,
+    };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Material(
         color: active ? const Color(0xffe5efff) : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
@@ -256,7 +271,7 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
           minLeadingWidth: 18,
           leading: Icon(widget.iconFor(feature.route), size: 18,
               color: active ? _blue : _muted),
-          title: Text(feature.title, maxLines: 2,
+          title: Text(title, maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -264,8 +279,6 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
           subtitle: feature.connected ? null : const Text(
               'Modul belum tersedia',
               style: TextStyle(fontSize: 9.5, color: _muted)),
-          trailing: const Icon(Icons.chevron_right_rounded,
-              size: 17, color: Color(0xff9aafc4)),
           onTap: () => widget.onNavigate(feature.route),
         ),
       ),
@@ -282,13 +295,21 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
             'Hubungi Kami'),
     ];
     final groups = cikokoGroupedMenus(features);
+    final term = _query.trim().toLowerCase();
+    final results = features.where((f) =>
+        '${f.title} ${f.route}'.toLowerCase().contains(term));
+    final admin = widget.roleLabel == 'Admin Utama';
+    final focused = admin && groups.any((g) => g.id == _expanded);
+    final shortcuts = features.where((f) => const {
+      'Kelola Akun Petugas', 'Pesan Masuk',
+    }.contains(f.route));
     return SafeArea(child:Column(children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
         decoration: const BoxDecoration(color: _panel, border: Border(
             bottom: BorderSide(color: Color(0xffdfe8f3)))),
         child: Row(children: [
-          widget.avatar,
+          SizedBox.square(dimension: 38, child: FittedBox(child: widget.avatar)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -309,20 +330,65 @@ class _CikokoStructuredDrawerState extends State<CikokoStructuredDrawer> {
       Expanded(child: ListView(
         padding: const EdgeInsets.only(bottom: 10),
         children: [
-          _homeTile(),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 6, 12, 8),
-            child: Text('KATEGORI MENU',
-              style: TextStyle(color: _muted, letterSpacing: 1.05,
-                  fontSize: 10, fontWeight: FontWeight.w800))),
-          for (final group in groups) _group(group),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: TextField(
+              controller: _search,
+              onChanged: (value) => setState(() => _query = value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Cari menu',
+                prefixIcon: const Icon(Icons.search, size: 19),
+                isDense: true,
+                suffixIcon: _query.isEmpty ? null : IconButton(
+                  tooltip: 'Hapus pencarian',
+                  onPressed: () {
+                    _search.clear();
+                    setState(() => _query = '');
+                  },
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ),
+            ),
+          ),
+          if (term.isEmpty) ...[
+            if (focused)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _expanded = null),
+                  icon: const Icon(Icons.arrow_back, size: 18),
+                  label: const Text('Semua kategori'),
+                ),
+              )
+            else _homeTile(),
+            if (admin && _expanded == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(spacing: 6, children: [
+                  for (final item in shortcuts)
+                    ActionChip(
+                      label: Text(item.route == 'Pesan Masuk' ? 'Chat' : 'Akun Petugas'),
+                      onPressed: () => widget.onNavigate(item.route),
+                    ),
+                ]),
+              ),
+            for (final group in groups)
+              if (!focused || group.id == _expanded) _group(group),
+          ] else ...[
+            for (final feature in results) _submenu(feature),
+            if (results.isEmpty) const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Menu tidak ditemukan.'),
+            ),
+          ],
           if (groups.isEmpty) const Padding(
             padding: EdgeInsets.all(18),
             child: Text('Belum ada menu untuk hak akses akun ini.')),
         ],
       )),
       const Divider(height: 1),
-      Padding(padding: const EdgeInsets.fromLTRB(11, 7, 11, 9),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
         child: ListTile(
           key: Key(widget.guest ? 'nav_login' : 'nav_logout'),
           dense: true,
