@@ -42,6 +42,7 @@ if($path==='kabar'){require __DIR__.'/pages/kabar.php';exit;}
 if($path==='kos'){require __DIR__.'/pages/kos.php';exit;}
 if($path==='publikasi-kegiatan'){require __DIR__.'/pages/activity-public.php';exit;}
 if($path==='berita-jumantik'){require __DIR__.'/pages/berita-jumantik.php';exit;}
+if($path==='jumantik-mingguan'){require __DIR__.'/pages/jumantik-weekly.php';exit;}
 if($path==='jumantik-rt-rw'){require __DIR__.'/pages/jumantik-report.php';exit;}
 if($path==='jumantik-mandiri'){require __DIR__.'/pages/jumantik-mandiri.php';exit;}
 if($path==='ulasan'){require __DIR__.'/pages/ulasan.php';exit;}

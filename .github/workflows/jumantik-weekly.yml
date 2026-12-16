@@ -1,0 +1,31 @@
+name: Cikoko - Rekap Mingguan Jumantik
+on:
+  push:
+    branches: [feat/jumantik-mingguan-dbd]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+      - name: Periksa sintaks dan rekap
+        run: |
+          set -euo pipefail
+          for file in cpanel/mobile-api/jumantik-weekly-*.php cpanel/site-v3/pages/jumantik-weekly.php cpanel/site-v3/bootstrap.php cpanel/site-v3/router.php; do php -l "$file"; done
+          mkdir -p dist
+          php qa/jumantik_weekly.php dist/Contoh-Rekap-Jumantik-RW01.pdf
+          sudo apt-get install -y poppler-utils
+          pdftotext -layout dist/Contoh-Rekap-Jumantik-RW01.pdf dist/rekap.txt
+          grep -q 'Koordinator Jumantik RW01' dist/rekap.txt
+          grep -q '95,80%' dist/rekap.txt
+          pdfinfo dist/Contoh-Rekap-Jumantik-RW01.pdf | grep '842 x 595 pts'
+          rm dist/rekap.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Contoh-Rekap-Jumantik
+          path: dist/*.pdf
