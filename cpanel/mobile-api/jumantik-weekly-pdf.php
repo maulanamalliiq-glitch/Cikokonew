@@ -22,7 +22,8 @@ function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?
     foreach ($pages as $number=>$items) {
         $out="0.45 w\n";
         $text=static function(string $value,float $x,float $y,float $size=8,bool $bold=false) use (&$out):void {
-            $value=iconv('UTF-8','Windows-1252//TRANSLIT',$value)?:'';
+            $encoded=iconv('UTF-8','Windows-1252//TRANSLIT',$value);
+            $value=$encoded===false?'':$encoded;
             $value=str_replace(["\\","(",")","\r","\n"],["\\\\","\\(","\\)"," "," "],$value);
             $out.=sprintf("BT /F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm (%s) Tj ET\n",$bold?2:1,$size,$x,595-$y,$value);
         };
@@ -48,7 +49,12 @@ function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?
             $text('Diperiksa',$x[2+$i*2]+3,152,6.5,true);
             $text('Jentik (+)',$x[3+$i*2]+3,152,6.5,true);
         }
-        foreach (['Total','Jentik (+)','Jentik (-)','ABJ'] as $i=>$label) $text($label,$x[16+$i]+4,137,7.5,true);
+        foreach (['Diperiksa','Jentik (+)','Jentik (-)'] as $i=>$label) {
+            $text('Jumlah',$x[16+$i]+4,121,7.1,true);
+            $text('Total',$x[16+$i]+4,132,7.1,true);
+            $text($label,$x[16+$i]+4,143,7.1,true);
+        }
+        $text('ABJ',$x[19]+9,137,8,true);
         $line(23,162,816,162);
         for ($i=1;$i<=13;$i++) $line(23,162+22*$i,816,162+22*$i);
         foreach ($x as $i=>$edge) {

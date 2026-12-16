@@ -22,4 +22,5 @@ $pdf=ckjw_pdf([
     ['rt'=>2,'officer'=>'Petugas Contoh 2','counts'=>ckjw_counts([[55,0],[3,0],[0,0],[2,0],[2,0],[2,0],[2,0]])],
 ],1,$date,'Koordinator Contoh',null);
 verify(str_starts_with($pdf,'%PDF-1.4')&&str_contains($pdf,'(95,80%)'),'weighted ABJ in landscape PDF');
+verify(str_contains($pdf,'(0) Tj'),'zero counts remain visible');
 file_put_contents($argv[1],$pdf);
