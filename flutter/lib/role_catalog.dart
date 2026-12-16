@@ -11,7 +11,7 @@ const roleNames = <String,String>{
   'ptsp': 'PTSP', 'sosial': 'Sosial / Kesejahteraan Rakyat', 'dukcapil': 'Dukcapil', 'rt': 'RT', 'rw': 'RW',
   'bendahara_rt': 'Bendahara RT', 'bendahara_rw': 'Bendahara RW',
   'fkdm': 'FKDM', 'lmk': 'LMK', 'jumantik_rt': 'Jumantik RT',
-  'jumantik_rw': 'Jumantik RW', 'dasawisma': 'Dasawisma', 'pkk': 'PKK',
+  'jumantik_rw': 'Kordinator JRW', 'dasawisma': 'Dasawisma', 'pkk': 'PKK',
   'posyandu': 'Posyandu', 'ppsu': 'PPSU', 'warga': 'Warga',
 };
 const roleFeatures = <String,RoleFeature>{

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'role_catalog.dart';
 
 /// Hanya Admin Utama yang mendapat menu ini. Server tetap melakukan
 /// verifikasi role=admin sebelum membaca atau membuat akun.
@@ -67,7 +68,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       if (!mounted) return;
       final roleMap = Map<String, dynamic>.from(res['roles'] as Map? ?? {});
       setState(() {
-        roles = roleMap.map((k, v) => MapEntry(k, v.toString()))
+        roles = roleMap.map((k, v) => MapEntry(k, k == 'jumantik_rw' ? roleNames[k]! : v.toString()))
           ..remove('admin')
           ..remove('warga');
         if (widget.bendaharaOnly) {

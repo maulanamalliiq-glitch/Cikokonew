@@ -143,23 +143,23 @@ v3_page_start('Jumantik Mingguan');
  <?php if($error!==''):?><p role="alert"><?=v3_h($error)?></p><?php endif; ?>
  <?php if($admin): ?>
  <section class="workspace-card"><h2>Penetapan akun</h2>
- <p>Pilih akun aktif yang sudah diberi peran Jumantik RT atau Koordinator RW. Penetapan baru pada wilayah yang sama menggantikan petugas sebelumnya.</p>
+ <p>Pilih akun aktif yang sudah diberi peran Jumantik RT atau Kordinator JRW. Penetapan baru pada wilayah yang sama menggantikan petugas sebelumnya.</p>
  <form method="post"><?=$csrf?><input type="hidden" name="action" value="assign">
  <label>Nama petugas <select name="uid" required><option value="">Pilih akun</option>
  <?php foreach(ckjw_accounts() as $id=>$account):if(!in_array($account['role'],['jumantik_rt','jumantik_rw'],true))continue; ?>
- <option value="<?=v3_h($id)?>"><?=v3_h($account['name']??$id)?> · <?=v3_h($account['role'])?></option>
+ <option value="<?=v3_h($id)?>"><?=v3_h($account['name']??$id)?> · <?=v3_h(portal_roles()[$account['role']]??$account['role'])?></option>
  <?php endforeach; ?></select></label>
  <label>RW <select name="assign_rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>">RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label>
  <label>RT khusus petugas RT <input name="assign_rt" type="number" min="1" max="99"></label><button class="button button-primary">Tetapkan akun</button>
  </form>
  <ul><?php foreach($db->query('SELECT uid FROM ckjw_assignments ORDER BY rw,rt')->fetchAll(PDO::FETCH_COLUMN) as $id): $entry=ckjw_assignment($db,(string)$id);if(!$entry)continue;?>
- <li><?=v3_h($entry['name'])?> · RW <?=sprintf('%02d',$entry['rw'])?> · <?=$entry['rt']?'RT '.sprintf('%02d',$entry['rt']):'Koordinator RW'?></li>
+ <li><?=v3_h($entry['name'])?> · RW <?=sprintf('%02d',$entry['rw'])?> · <?=$entry['rt']?'RT '.sprintf('%02d',$entry['rt']):'Kordinator JRW'?></li>
  <?php endforeach;?></ul></section>
  <?php endif;?>
  <?php if(!$admin&&!$monitor&&!$actor):?><p>Admin Utama belum menetapkan akun Anda.</p><?php endif;?>
  <?php if(($admin||$monitor||$actor)&&isset($monday,$sunday,$rw,$rows)):?>
  <section class="workspace-card"><h2>Periode pemeriksaan</h2>
- <?php if($actor):?><p><?=v3_h($actor['name'])?> · RW <?=sprintf('%02d',$rw)?><?=$actor['rt']?' · RT '.sprintf('%02d',$actor['rt']):' · Koordinator RW'?></p><?php endif;?>
+ <?php if($actor):?><p><?=v3_h($actor['name'])?> · RW <?=sprintf('%02d',$rw)?><?=$actor['rt']?' · RT '.sprintf('%02d',$actor['rt']):' · Kordinator JRW'?></p><?php endif;?>
  <form method="get">
  <label>Tanggal dalam minggu <input name="tanggal" type="date" value="<?=v3_h($date)?>" required></label>
  <?php if($admin||$monitor):?><label>RW <select name="rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>" <?=$rw===$i?'selected':''?>>RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label><?php endif;?>

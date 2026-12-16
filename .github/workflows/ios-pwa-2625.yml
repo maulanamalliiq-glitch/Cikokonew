@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.37' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || '2.6.31' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2637' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || '2631' }}
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.38' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || '2.6.31' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2638' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || '2631' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
