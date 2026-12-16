@@ -4,6 +4,10 @@ declare(strict_types=1);
 const CKJW_SETTINGS = ['Permukiman','Institusi Pendidikan','Tempat Kerja','TTU','TPM','Sarana Olahraga','Sarana Kesehatan'];
 const CKJW_MIN_BUILDINGS = 50;
 
+function ckjw_can_monitor(string $role): bool {
+    return in_array($role,['lurah','asn','pejabat'],true);
+}
+
 function ckjw_schema(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS ckjw_assignments (
         uid VARCHAR(80) PRIMARY KEY, rw TINYINT UNSIGNED NOT NULL, rt TINYINT UNSIGNED NOT NULL,

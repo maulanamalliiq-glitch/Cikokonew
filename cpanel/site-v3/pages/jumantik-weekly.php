@@ -1,29 +1,30 @@
 <?php
 declare(strict_types=1);
 
+require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-core.php';
 v3_require_account();
 $admin=is_admin();
 $role=portal_role();
-if (!$admin && !in_array($role,['jumantik_rt','jumantik_rw'],true)) {
+$monitor=!$admin&&ckjw_can_monitor($role);
+if (!$admin&&!$monitor && !in_array($role,['jumantik_rt','jumantik_rw'],true)) {
     http_response_code(403);
-    exit('Akses khusus Admin Utama dan Jumantik RT/RW.');
+    exit('Akses khusus petugas Jumantik dan pejabat pemantau.');
 }
 require_once dirname(__DIR__,2).'/mobile-api/bootstrap.php';
-require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-core.php';
 require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-pdf.php';
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 $db=mobile_db();
 ckjw_schema($db);
 $uid=(string)(portal_user()['id']??'');
-$actor=$admin?null:ckjw_assignment($db,$uid);
+$actor=($admin||$monitor)?null:ckjw_assignment($db,$uid);
 $date=(string)($_GET['tanggal']??(new DateTimeImmutable('today',new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'));
 $action=(string)($_POST['action']??'');
 $error='';
 $current='jumantik-mingguan';
 try {
     [$monday,$sunday,$thursday]=ckjw_range($date);
-    $rw=$admin?ckjw_integer($_GET['rw']??1,1,5):($actor['rw']??0);
+    $rw=($admin||$monitor)?ckjw_integer($_GET['rw']??1,1,5):($actor['rw']??0);
     $rows=$rw?ckjw_rows($db,$rw,$monday):[];
     $lock=$db->prepare('SELECT document FROM ckjw_periods WHERE rw=? AND monday=?');
     $lock->execute([$rw,$monday]);
@@ -31,7 +32,7 @@ try {
     $coordinatorId=$db->prepare('SELECT uid FROM ckjw_assignments WHERE rw=? AND rt=0');
     $coordinatorId->execute([$rw]);
     $coordinator=ckjw_assignment($db,(string)$coordinatorId->fetchColumn());
-    $canRecap=$admin||($actor['role']??'')==='jumantik_rw';
+    $canRecap=$admin||$monitor||($actor['role']??'')==='jumantik_rw';
     $scope=$admin||$actor?ckjw_case_scope($admin,$actor):null;
 
     if (isset($_GET['bukti'])) {
@@ -54,6 +55,7 @@ try {
         echo $pdf; exit;
     }
     if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+        if ($monitor) { http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
         if (!v3_csrf_valid()) throw new DomainException('Sesi formulir berakhir. Muat ulang halaman.');
         if ($action==='assign' && $admin) {
             $target=(string)($_POST['uid']??'');
@@ -154,13 +156,13 @@ v3_page_start('Jumantik Mingguan');
  <li><?=v3_h($entry['name'])?> · RW <?=sprintf('%02d',$entry['rw'])?> · <?=$entry['rt']?'RT '.sprintf('%02d',$entry['rt']):'Koordinator RW'?></li>
  <?php endforeach;?></ul></section>
  <?php endif;?>
- <?php if(!$admin&&!$actor):?><p>Admin Utama belum menetapkan akun Anda.</p><?php endif;?>
- <?php if(($admin||$actor)&&isset($monday,$sunday,$rw,$rows)):?>
+ <?php if(!$admin&&!$monitor&&!$actor):?><p>Admin Utama belum menetapkan akun Anda.</p><?php endif;?>
+ <?php if(($admin||$monitor||$actor)&&isset($monday,$sunday,$rw,$rows)):?>
  <section class="workspace-card"><h2>Periode pemeriksaan</h2>
  <?php if($actor):?><p><?=v3_h($actor['name'])?> · RW <?=sprintf('%02d',$rw)?><?=$actor['rt']?' · RT '.sprintf('%02d',$actor['rt']):' · Koordinator RW'?></p><?php endif;?>
  <form method="get">
  <label>Tanggal dalam minggu <input name="tanggal" type="date" value="<?=v3_h($date)?>" required></label>
- <?php if($admin):?><label>RW <select name="rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>" <?=$rw===$i?'selected':''?>>RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label><?php endif;?>
+ <?php if($admin||$monitor):?><label>RW <select name="rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>" <?=$rw===$i?'selected':''?>>RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label><?php endif;?>
  <button class="button">Tampilkan</button></form>
  <p><?=v3_h($monday)?> sampai <?=v3_h($sunday)?> · <?=is_string($document)?'Ditandatangani':'Belum ditandatangani'?></p>
  <?php if($canRecap):?>
@@ -186,6 +188,15 @@ v3_page_start('Jumantik Mingguan');
  <label>Tanda tangan Anda (JPG, maksimal 512 KB) <input name="signature" type="file" accept="image/jpeg" required></label><button class="button">Simpan tanda tangan</button></form>
  <?php if(!is_string($document)):?><form method="post"><?=$csrf?><input type="hidden" name="action" value="finalize"><p>Setelah ditandatangani, rekap minggu ini dikunci.</p><button class="button button-primary">Tandatangani dan kunci rekap</button></form><?php endif;?>
  <?php endif;?>
+ </section>
+ <?php endif;?>
+ <?php if($monitor&&isset($monday,$sunday,$rw)):?>
+ <section class="workspace-card"><h2>Ringkasan laporan DBD</h2>
+ <?php
+ $q=$db->prepare('SELECT COUNT(*) FROM ckjw_dbd WHERE rw=? AND submitted_at>=? AND submitted_at<DATE_ADD(?, INTERVAL 1 DAY)');
+ $q->execute([$rw,$monday,$sunday]);
+ ?>
+ <p><strong><?=(int)$q->fetchColumn()?></strong> laporan diterima di RW <?=sprintf('%02d',$rw)?> selama periode yang dipilih.</p>
  </section>
  <?php endif;?>
  <?php if(isset($scope)&&$scope):?>

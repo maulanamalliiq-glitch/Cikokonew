@@ -67,7 +67,7 @@ function v3_page_start(string $title,string $active=''): void {
   <a <?=$active==='jumantik'?'aria-current="page"':''?> href="<?=v3_h(v3_path('berita-jumantik'))?>">Berita Jumantik</a>
   <a href="<?=v3_h($home)?>#inovasi">Inovasi</a>
   <a href="<?=v3_h($home)?>#kontak">Kontak</a>
-  <?php if($isAdmin||in_array(portal_role(),['jumantik_rt','jumantik_rw'],true)):?><a href="<?=v3_h(v3_path('jumantik-mingguan'))?>">Jumantik Mingguan</a><?php endif; ?>
+  <?php if($isAdmin||in_array(portal_role(),['jumantik_rt','jumantik_rw','lurah','asn','pejabat'],true)):?><a href="<?=v3_h(v3_path('jumantik-mingguan'))?>">Jumantik Mingguan</a><?php endif; ?>
   <a class="nav-login" href="<?=v3_h($accountHref)?>"><?=v3_h($accountLabel)?> ↗</a>
  </nav>
 </header>

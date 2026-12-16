@@ -3,6 +3,8 @@ declare(strict_types=1);
 require __DIR__.'/../cpanel/mobile-api/jumantik-weekly-core.php';
 require __DIR__.'/../cpanel/mobile-api/jumantik-weekly-pdf.php';
 function verify(bool $ok,string $name):void { if(!$ok)throw new RuntimeException($name); echo "PASS $name\n"; }
+foreach (['lurah','asn','pejabat'] as $role) verify(ckjw_can_monitor($role),'read-only monitor '.$role);
+verify(!ckjw_can_monitor('warga')&&!ckjw_can_monitor('jumantik_rt'),'no extra monitoring roles');
 $empty=array_fill(0,7,[0,0]);
 $sample=$empty;
 $sample[0]=[50,4];$sample[3]=[3,1];
