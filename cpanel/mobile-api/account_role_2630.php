@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/jumantik-weekly-core.php';
 /** Existing identity only. Keep all unrelated fields and historical foreign keys. */
 function ck2630_role_change(array $users,array $body,array $catalog,string $actor):array {
  $id=trim((string)($body['id']??''));$role=trim((string)($body['role']??''));$expected=(string)($body['expected_role']??'');
@@ -12,8 +13,9 @@ function ck2630_role_change(array $users,array $body,array $catalog,string $acto
  if($old!==$expected)throw new DomainException('Role sudah berubah. Muat ulang daftar akun.',409);
  if($old===$role)throw new DomainException('Pilih role yang berbeda.',422);
  $rt=trim((string)($body['rt']??$row['rt']??''));$rw=trim((string)($body['rw']??$row['rw']??''));
- $needsRt=in_array($role,['rt','bendahara_rt','jumantik_rt','jumantik_rw'],true);
- $needsRw=$needsRt||in_array($role,['rw','bendahara_rw','lmk'],true);
+ $needsRt=in_array($role,['rt','bendahara_rt','jumantik_rt'],true);
+ $needsRw=$needsRt||in_array($role,['rw','bendahara_rw','lmk','jumantik_rw'],true);
+ if($role==='jumantik_rw')$rt='';
  foreach(['RT'=>$rt,'RW'=>$rw] as $label=>$value){
   if($value!==''&&(!preg_match('/^[0-9]{1,3}$/D',$value)||(int)$value<1))throw new DomainException($label.' harus 1–3 angka positif.',422);
  }
@@ -24,20 +26,18 @@ function ck2630_role_change(array $users,array $body,array $catalog,string $acto
    if((int)($other['rw']??0)===(int)$rw&&(!$needsRt||(int)($other['rt']??0)===(int)$rt))throw new DomainException('Sudah ada petugas aktif dengan jabatan ini di wilayah tersebut.',409);
   }
  }
- $isJumantik=in_array($role,['jumantik_rt','jumantik_rw'],true);
- $coord=trim((string)($body['jumantik_coordinator']??$row['jumantik_coordinator']??''));
- if($isJumantik&&(mb_strlen($coord)<3||mb_strlen($coord)>120))throw new DomainException('Isi nama Koordinator Jumantik RW.',422);
+ $area=ckjw_account_area($role,$rt,$rw);
  if($role==='ppsu'&&!filter_var($row['email']??'',FILTER_VALIDATE_EMAIL))throw new DomainException('Akun PPSU perlu email aktif untuk OTP. Lengkapi profil email dahulu.',422);
  // Preserve resident profile and credentials. Only overwrite area if explicitly
  // provided, and keep historical roles in an append-only record on the account.
  $row['role']=$role;$row['department']=(string)$catalog[$role];
  if(array_key_exists('rt',$body)||$needsRt)$row['rt']=$rt;
  if(array_key_exists('rw',$body)||$needsRw)$row['rw']=$rw;
- if($isJumantik)$row['jumantik_coordinator']=$coord;
+ if($area!==null)unset($row['jumantik_coordinator']);
  $history=$row['role_history']??[];if(!is_array($history))throw new DomainException('Riwayat role tidak valid; perlu pemeriksaan.',409);
  $history[]=['from'=>$old,'to'=>$role,'by'=>$actor,'at'=>date('c')];
  $row['role_history']=$history;$row['role_changed_at']=date('c');$users[$i]=$row;
- return ['users'=>$users,'id'=>$id,'old_role'=>$old,'role'=>$role];
+ return ['users'=>$users,'id'=>$id,'old_role'=>$old,'role'=>$role,'area'=>$area];
 }
 function ck2630_role_dispatch(PDO $db,array $body,array $actor):void{
  if(($actor['user_role']??'')!=='admin'||($actor['user_id']??'')!=='admin')mobile_error('Khusus Admin Utama.',403);
@@ -52,7 +52,14 @@ function ck2630_role_dispatch(PDO $db,array $body,array $actor):void{
   $json=json_encode($result['users'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
   $id=$result['id'];
   // Revoke before changing role. Old tokens cannot acquire the new role.
+  $sync=$result['area']!==null||in_array($result['old_role'],['jumantik_rt','jumantik_rw'],true);
+  if($sync)ckjw_schema($db);
   $db->beginTransaction();
+  if($sync){
+   $assigned=null;
+   foreach($result['users'] as $entry)if((string)($entry['id']??'')===$id&&!empty($entry['active']))$assigned=$result['area'];
+   ckjw_set_assignment($db,$id,$assigned);
+  }
   foreach(['mobile_tokens','mobile_devices','mobile_password_otps'] as $table)$db->prepare('DELETE FROM '.$table.' WHERE user_id=?')->execute([$id]);
   $changed=true;rewind($fp);
   if(!ftruncate($fp,0)||fwrite($fp,$json)!==strlen($json)||!fflush($fp))throw new RuntimeException('Account write failed');

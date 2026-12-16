@@ -27,7 +27,6 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   final email = TextEditingController();
   final rt = TextEditingController();
   final rw = TextEditingController();
-  final coordinator = TextEditingController();
   final formKey = GlobalKey<FormState>();
 
   Map<String, String> roles = {};
@@ -41,9 +40,9 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   bool get isJumantik => selectedRole == 'jumantik_rt' || selectedRole == 'jumantik_rw';
   bool get needsRt => selectedRole == 'rt' ||
       selectedRole == 'bendahara_rt' ||
-      selectedRole == 'jumantik_rt' ||
-      selectedRole == 'jumantik_rw';
+      selectedRole == 'jumantik_rt';
   bool get needsRw => needsRt ||
+      selectedRole == 'jumantik_rw' ||
       selectedRole == 'rw' ||
       selectedRole == 'bendahara_rw' ||
       selectedRole == 'lmk';
@@ -56,7 +55,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
 
   @override
   void dispose() {
-    for (final controller in [name, username, password, phone, email, rt, rw, coordinator]) {
+    for (final controller in [name, username, password, phone, email, rt, rw]) {
       controller.dispose();
     }
     super.dispose();
@@ -114,16 +113,12 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         content: Text('Nama minimal 3 huruf, username 4–40 karakter (huruf/angka/._-), dan password minimal 5 karakter.')));
       return;
     }
-    if (isJumantik && (rt.text.trim().isEmpty || rw.text.trim().isEmpty)) {
+    final rwNumber = int.tryParse(rw.text.trim());
+    final rtNumber = int.tryParse(rt.text.trim());
+    if (isJumantik && (rwNumber == null || rwNumber < 1 || rwNumber > 5 ||
+        (needsRt && (rtNumber == null || rtNumber < 1 || rtNumber > 99)))) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Akun Jumantik wajib memiliki RT dan RW.')));
-      return;
-    }
-    if (isJumantik && (coordinator.text.trim().length < 3 ||
-        !RegExp(r'^[0-9]{1,3}$').hasMatch(rt.text.trim()) ||
-        !RegExp(r'^[0-9]{1,3}$').hasMatch(rw.text.trim()))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Isi Koordinator RW dan nomor RT/RW (1–3 angka).')));
+        content: Text('Pilih RW 01–05 dan isi RT 01–99 untuk petugas Jumantik RT.')));
       return;
     }
     setState(() => busy = true);
@@ -137,7 +132,6 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         'email': email.text.trim(),
         'rt': needsRt ? rt.text.trim() : '',
         'rw': needsRw ? rw.text.trim() : '',
-        'jumantik_coordinator': isJumantik ? coordinator.text.trim() : '',
       });
       if (!mounted) return;
       name.clear();
@@ -147,7 +141,6 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       email.clear();
       rt.clear();
       rw.clear();
-      coordinator.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Akun petugas berhasil dibuat.')));
       await load();
@@ -166,7 +159,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     final choices={'warga':'Warga',...roles};
     final old=(account['role']??'').toString();
     String? next=choices.containsKey(old)?old:null;
-    String rtValue=(account['rt']??'').toString(),rwValue=(account['rw']??'').toString(),coord=(account['jumantik_coordinator']??'').toString();
+    String rtValue=(account['rt']??'').toString(),rwValue=(account['rw']??'').toString();
     final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,change)=>AlertDialog(
       title:Text('Ubah Role: '+(account['name']??'').toString()),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -174,10 +167,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         const SizedBox(height:12),
         DropdownButtonFormField<String>(initialValue:next,isExpanded:true,decoration:decoration('Role baru'),items:choices.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:(v)=>change(()=>next=v)),
         const SizedBox(height:12),
-        TextFormField(initialValue:rtValue,decoration:decoration('RT'),keyboardType:TextInputType.number,onChanged:(v)=>rtValue=v),
+        if(next!='jumantik_rw')TextFormField(initialValue:rtValue,decoration:decoration('RT'),keyboardType:TextInputType.number,onChanged:(v)=>rtValue=v),
         const SizedBox(height:8),
         TextFormField(initialValue:rwValue,decoration:decoration('RW'),keyboardType:TextInputType.number,onChanged:(v)=>rwValue=v),
-        if(['jumantik_rt','jumantik_rw'].contains(next))TextFormField(initialValue:coord,decoration:decoration('Koordinator Jumantik'),onChanged:(v)=>coord=v),
+        if(next=='jumantik_rw')const Text('Akun ini akan menjadi koordinator aktif untuk RW yang dipilih.'),
         const SizedBox(height:12),
         const Text('Username, password dan riwayat dipertahankan. Sesi lama dicabut; masuk kembali untuk menampilkan menu baru.'),
       ])),
@@ -186,7 +179,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     if(confirmed!=true||next==null||!mounted)return;
     setState(()=>busy=true);
     try{
-      await widget.api.call('accounts_role_update',body:{'id':account['id'],'expected_role':old,'role':next,'rt':rtValue.trim(),'rw':rwValue.trim(),'jumantik_coordinator':coord.trim()});
+      await widget.api.call('accounts_role_update',body:{'id':account['id'],'expected_role':old,'role':next,'rt':rtValue.trim(),'rw':rwValue.trim()});
       if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Role berhasil diubah. Login ulang dengan akun yang sama.')));await load();}
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gagal mengubah role: ${cikokoFormalMessage(e)}')));}
     finally{if(mounted)setState(()=>busy=false);}
@@ -234,7 +227,6 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     if (account['role'] != 'jumantik_rt' && account['role'] != 'jumantik_rw') return;
     final rtInput = TextEditingController(text: (account['rt'] ?? '').toString());
     final rwInput = TextEditingController(text: (account['rw'] ?? '').toString());
-    final coordInput = TextEditingController(text: (account['jumantik_coordinator'] ?? '').toString());
     final confirmed = await showDialog<bool>(context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Perbaiki Wilayah Jumantik'),
@@ -242,12 +234,11 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           mainAxisSize: MainAxisSize.min, children: [
             Text((account['name'] ?? '').toString()),
             const SizedBox(height: 12),
-            TextField(controller: rtInput, keyboardType: TextInputType.number,
+            if(account['role']=='jumantik_rt')TextField(controller: rtInput, keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'RT (1–3 angka)')),
             TextField(controller: rwInput, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'RW (1–3 angka)')),
-            TextField(controller: coordInput,
-              decoration: const InputDecoration(labelText: 'Koordinator Jumantik RW')),
+              decoration: const InputDecoration(labelText: 'RW (01–05)')),
+            if(account['role']=='jumantik_rw')const Text('Akun ini akan menjadi koordinator aktif untuk RW yang dipilih.'),
           ],
         )),
         actions: [
@@ -259,11 +250,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       try {
         await widget.api.call('accounts_jumantik_area_update', body: {
           'id': account['id'], 'rt': rtInput.text.trim(), 'rw': rwInput.text.trim(),
-          'jumantik_coordinator': coordInput.text.trim(),
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Wilayah dan koordinator Jumantik diperbarui.')));
+            content: Text('Wilayah Jumantik diperbarui.')));
           await load();
         }
       } catch (e) {
@@ -271,7 +261,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           content: Text('Gagal memperbarui wilayah: ${cikokoFormalMessage(e)}')));
       }
     }
-    rtInput.dispose(); rwInput.dispose(); coordInput.dispose();
+    rtInput.dispose(); rwInput.dispose();
   }
 
   Future<void> resetPassword(Map<String,dynamic> account) async {
@@ -444,8 +434,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                       keyboard: TextInputType.number),
                   if (needsRw) field(rw, 'RW', hint: 'Contoh: 001',
                       keyboard: TextInputType.number),
-                  if (isJumantik) field(coordinator, 'Koordinator Jumantik RW',
-                      hint: 'Nama koordinator RW yang ditetapkan Admin'),
+                  if(selectedRole=='jumantik_rw')const Text('Akun ini akan menjadi koordinator aktif untuk RW yang dipilih.'),
                   field(phone, 'Nomor telepon (opsional)', required: false,
                       keyboard: TextInputType.phone),
                   field(email, selectedRole == 'ppsu' ? 'Email PPSU (wajib untuk OTP)' : 'Email (opsional)',
@@ -511,7 +500,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                   if(account['role']!='warga')PopupMenuItem(value:'status',child:Text(account['active']==true?'Nonaktifkan Akun':'Aktifkan Akun')),
                   if(account['role']!='warga')const PopupMenuItem(value:'delete',child:Text('Hapus Permanen',style:TextStyle(color:Colors.red))),
                   if (account['role']=='jumantik_rt'||account['role']=='jumantik_rw')
-                    const PopupMenuItem(value:'area',child:Text('Atur RT/RW dan Koordinator')),
+                    const PopupMenuItem(value:'area',child:Text('Atur Wilayah Jumantik')),
                 ],
               ),
               IconButton(tooltip:'Reset password pegawai',icon:const Icon(Icons.lock_reset_outlined),

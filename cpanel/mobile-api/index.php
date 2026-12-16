@@ -262,12 +262,21 @@ if($action==='me'){
 if(in_array($action,['accounts_role_update','accounts_list','accounts_create','accounts_delete','accounts_email_update','accounts_password_reset','accounts_status_update','accounts_jumantik_area_update'],true)){
  if((string)$u['user_role']!=='admin')mobile_error('Hanya Admin Utama yang dapat mengelola akun petugas.',403);
  if($action==='accounts_list'&&$method==='GET'){
+  require_once __DIR__.'/jumantik-weekly-core.php';
+  $assignments=[];
+  $users=db_read('portal_users');
+  if(array_intersect(array_column($users,'role'),['jumantik_rt','jumantik_rw'])){
+   ckjw_schema($db);
+   foreach($db->query('SELECT uid,rw,rt FROM ckjw_assignments') as $place)$assignments[$place['uid']]=$place;
+  }
   $items=[];
-  foreach(db_read('portal_users') as $entry){
+  foreach($users as $entry){
+   $place=$assignments[(string)($entry['id']??'')]??null;
    if(($entry['role']??'')==='admin')continue;
    $items[]=['id'=>(string)($entry['id']??''),'name'=>(string)($entry['name']??''),
     'username'=>(string)($entry['username']??''),'role'=>(string)($entry['role']??''),
-    'rt'=>(string)($entry['rt']??''),'rw'=>(string)($entry['rw']??''),
+    'rt'=>$place ? ($place['rt'] ? sprintf('%02d',$place['rt']) : '') : (string)($entry['rt']??''),
+    'rw'=>$place ? sprintf('%02d',$place['rw']) : (string)($entry['rw']??''),
     'active'=>(bool)($entry['active']??false),
     'email'=>(string)($entry['email']??''),
     'jumantik_coordinator'=>(string)($entry['jumantik_coordinator']??'')];
@@ -367,18 +376,16 @@ if(in_array($action,['accounts_role_update','accounts_list','accounts_create','a
   $id=mobile_text($b['id']??'',80);
   $newRt=mobile_text($b['rt']??'',12);
   $newRw=mobile_text($b['rw']??'',12);
-  $newCoordinator=mobile_text($b['jumantik_coordinator']??'',120);
-  if($id===''||!preg_match('/^[0-9]{1,3}$/D',$newRt)||
-     !preg_match('/^[0-9]{1,3}$/D',$newRw)||
-     mobile_strlen($newCoordinator)<3)
-   mobile_error('Isi RT, RW dan Koordinator Jumantik yang valid.',422);
+  if($id==='')mobile_error('ID akun wajib diisi.',422);
+  require_once __DIR__.'/jumantik-weekly-core.php';
+  ckjw_schema($db);
   $path=data_path('portal_users');
   $fp=@fopen($path,'c+');
   if(!$fp||!flock($fp,LOCK_EX)){
    if($fp)fclose($fp);
    mobile_error('Data akun sedang digunakan.',503);
   }
-  $original='';
+  $original='';$changed=false;
   try{
    rewind($fp);
    $original=stream_get_contents($fp);
@@ -389,23 +396,30 @@ if(in_array($action,['accounts_role_update','accounts_list','accounts_create','a
     if((string)($entry['id']??'')!==$id)continue;
     if(!in_array((string)($entry['role']??''),['jumantik_rt','jumantik_rw'],true))
      mobile_error('Hanya akun Jumantik RT/RW yang dapat diubah.',403);
-    $entry['rt']=$newRt;$entry['rw']=$newRw;
-    $entry['jumantik_coordinator']=$newCoordinator;
+    if(empty($entry['active']))throw new DomainException('Aktifkan akun sebelum menetapkan wilayah.',422);
+    $area=ckjw_account_area($entry['role'],$newRt,$newRw);
+    $entry['rt']=$area['rt'] ? $newRt : '';$entry['rw']=$newRw;
+    unset($entry['jumantik_coordinator']);
     $found=true;break;
    }unset($entry);
    if(!$found)mobile_error('Akun Jumantik tidak ditemukan.',404);
    $json=json_encode($entries,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|
      JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-   rewind($fp);
+   $db->beginTransaction();
+   ckjw_set_assignment($db,$id,$area);
+   $changed=true;rewind($fp);
    if(!ftruncate($fp,0)||fwrite($fp,$json)!==strlen($json)||!fflush($fp))
     throw new RuntimeException('Failed to persist area');
+   $db->commit();
   }catch(Throwable $e){
-   if($original!==''){rewind($fp);ftruncate($fp,0);fwrite($fp,$original);fflush($fp);}
+   if($db->inTransaction())$db->rollBack();
+   if($changed&&$original!==''){rewind($fp);ftruncate($fp,0);fwrite($fp,$original);fflush($fp);}
    flock($fp,LOCK_UN);fclose($fp);
+   if($e instanceof DomainException)mobile_error($e->getMessage(),422);
    throw $e;
   }
   flock($fp,LOCK_UN);fclose($fp);
-  mobile_json(['ok'=>true,'message'=>'Wilayah dan koordinator Jumantik berhasil diperbarui.']);
+  mobile_json(['ok'=>true,'message'=>'Wilayah Jumantik berhasil diperbarui.']);
  }
  if($action==='accounts_create'){
   $name=mobile_text($b['name']??'',120);$username=mobile_text($b['username']??'',80);
@@ -414,29 +428,44 @@ if(in_array($action,['accounts_role_update','accounts_list','accounts_create','a
   if(!isset($allowed[$role])||mobile_strlen($name)<3||
     !preg_match('/^[a-zA-Z0-9_.-]{4,40}$/',$username)||strlen($password)<5)
    mobile_error('Periksa nama, username, password dan peran.',422);
-  $isJumantik=in_array($role,['jumantik_rt','jumantik_rw'],true);
-  $jumantikRt=mobile_text($b['rt']??'',12);
-  $jumantikRw=mobile_text($b['rw']??'',12);
-  $jumantikCoordinator=mobile_text($b['jumantik_coordinator']??'',120);
-  if($isJumantik && (!preg_match('/^[0-9]{1,3}$/D',$jumantikRt) ||
-      !preg_match('/^[0-9]{1,3}$/D',$jumantikRw) ||
-      mobile_strlen($jumantikCoordinator)<3))
-   mobile_error('Akun Jumantik memerlukan RT, RW (angka) dan nama Koordinator RW.',422);
+  require_once __DIR__.'/jumantik-weekly-core.php';
+  $rt=mobile_text($b['rt']??'',12);$rw=mobile_text($b['rw']??'',12);
+  try{$area=ckjw_account_area($role,$rt,$rw);}
+  catch(DomainException $e){mobile_error($e->getMessage(),422);}
+  if($role==='jumantik_rw')$rt='';
   $email=mobile_text($b['email']??'',160);
   if(($role==='ppsu'&& !filter_var($email,FILTER_VALIDATE_EMAIL))||($email!==''&&!filter_var($email,FILTER_VALIDATE_EMAIL)))
    mobile_error('Akun PPSU wajib memiliki email yang valid untuk pemulihan OTP.',422);
-  $users=db_read('portal_users');
-  if(strcasecmp((string)(db_read('admin')['username']??''),$username)===0)
-   mobile_error('Username sudah digunakan.',409);
-  foreach($users as $entry)if(strcasecmp((string)($entry['username']??''),$username)===0)
-   mobile_error('Username sudah digunakan.',409);
-  $users[]=['id'=>bin2hex(random_bytes(12)),'name'=>$name,'username'=>$username,
-   'password_hash'=>password_hash($password,PASSWORD_DEFAULT),'role'=>$role,
-   'department'=>(string)$allowed[$role],'rt'=>mobile_text($b['rt']??'',12),
-   'rw'=>mobile_text($b['rw']??'',12),'jumantik_coordinator'=>$isJumantik?$jumantikCoordinator:'',
-   'phone'=>mobile_text($b['phone']??'',40),
-   'email'=>mobile_text($b['email']??'',160),'active'=>true,'created_at'=>date('c')];
-  if(!db_write('portal_users',$users))mobile_error('Akun gagal disimpan.',503);
+  if($area!==null)ckjw_schema($db);
+  $fp=@fopen(data_path('portal_users'),'c+');
+  if(!$fp||!flock($fp,LOCK_EX)){if($fp)fclose($fp);mobile_error('Data akun sedang digunakan.',503);}
+  $original='';$changed=false;$failure=null;
+  try{
+   $original=stream_get_contents($fp);
+   $users=json_decode($original?:'[]',true,512,JSON_THROW_ON_ERROR);
+   if(!is_array($users))throw new RuntimeException('Invalid accounts');
+   if(strcasecmp((string)(db_read('admin')['username']??''),$username)===0)
+    throw new DomainException('Username sudah digunakan.',409);
+   foreach($users as $entry)if(strcasecmp((string)($entry['username']??''),$username)===0)
+    throw new DomainException('Username sudah digunakan.',409);
+   $id=bin2hex(random_bytes(12));
+   $users[]=['id'=>$id,'name'=>$name,'username'=>$username,
+    'password_hash'=>password_hash($password,PASSWORD_DEFAULT),'role'=>$role,
+    'department'=>(string)$allowed[$role],'rt'=>$rt,'rw'=>$rw,
+    'phone'=>mobile_text($b['phone']??'',40),'email'=>$email,'active'=>true,'created_at'=>date('c')];
+   $json=json_encode($users,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+   if($area!==null){$db->beginTransaction();ckjw_set_assignment($db,$id,$area);}
+   $changed=true;rewind($fp);
+   if(!ftruncate($fp,0)||fwrite($fp,$json)!==strlen($json)||!fflush($fp))
+    throw new RuntimeException('Account write failed');
+   if($area!==null)$db->commit();
+  }catch(Throwable $e){
+   if($db->inTransaction())$db->rollBack();
+   if($changed){rewind($fp);ftruncate($fp,0);fwrite($fp,$original);fflush($fp);}
+   $failure=$e;
+  }finally{flock($fp,LOCK_UN);fclose($fp);}
+  if($failure instanceof DomainException)mobile_error($failure->getMessage(),$failure->getCode());
+  if($failure){error_log('[Cikoko account create] '.$failure->getMessage());mobile_error('Akun gagal disimpan.',503);}
   mobile_json(['ok'=>true,'message'=>'Akun petugas berhasil dibuat.']);
  }
  if($action==='accounts_delete'){
@@ -729,4 +758,3 @@ if($action==='admin_waris_date'&&$method==='POST'){
  mobile_json(['ok'=>true,'message'=>'Tanggal pengajuan dan SELURUH tanggal di riwayat progres (progres) telah digeser otomatis.']);
 }
 mobile_error('Endpoint tidak tersedia',404);
-

@@ -39,9 +39,7 @@ try {
     $lock=$db->prepare('SELECT document FROM ckjw_periods WHERE rw=? AND monday=?');
     $lock->execute([$rw,$monday]);
     $document=$lock->fetchColumn();
-    $coordinatorId=$db->prepare('SELECT uid FROM ckjw_assignments WHERE rw=? AND rt=0');
-    $coordinatorId->execute([$rw]);
-    $coordinator=ckjw_assignment($db,(string)$coordinatorId->fetchColumn());
+    $coordinator=ckjw_coordinator($db,$rw);
     $canRecap=$admin||$monitor||($actor['role']??'')==='jumantik_rw';
     $scope=$admin||$actor?ckjw_case_scope($admin,$actor):null;
 
@@ -76,8 +74,7 @@ try {
             $rt=$account['role']==='jumantik_rw'?0:ckjw_integer($_POST['assign_rt']??null,1,99);
             $db->beginTransaction();
             try {
-                $db->prepare('DELETE FROM ckjw_assignments WHERE uid=? OR (rw=? AND rt=?)')->execute([$target,$newRw,$rt]);
-                $db->prepare('INSERT INTO ckjw_assignments(uid,rw,rt) VALUES(?,?,?)')->execute([$target,$newRw,$rt]);
+                ckjw_set_assignment($db,$target,['rw'=>$newRw,'rt'=>$rt]);
                 $db->commit();
             } catch (Throwable $e) { $db->rollBack(); throw $e; }
         } elseif ($actor && $action==='report' && $actor['role']==='jumantik_rt') {
@@ -104,9 +101,13 @@ try {
                 $signature=$q->fetchColumn();
                 if (!is_string($signature)) throw new DomainException('Unggah tanda tangan Anda terlebih dahulu.');
                 $received=ckjw_rows($db,$rw,$monday);
-                $q=$db->prepare('SELECT rt FROM ckjw_assignments WHERE rw=? AND rt>0');
+                $q=$db->prepare('SELECT uid,rt FROM ckjw_assignments WHERE rw=? AND rt>0');
                 $q->execute([$rw]);
-                $required=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
+                $accounts=ckjw_accounts();
+                $required=[];
+                foreach($q->fetchAll(PDO::FETCH_ASSOC) as $place){
+                    if(($accounts[$place['uid']]['role']??null)==='jumantik_rt')$required[]=(int)$place['rt'];
+                }
                 if (!$required || array_diff($required,array_column($received,'rt'))) {
                     throw new DomainException('Tunggu laporan mingguan dari seluruh RT yang ditetapkan di RW ini.');
                 }
@@ -147,7 +148,7 @@ try {
 }
 if ($native) {
     if ($error!=='') mobile_error($error,422);
-    if (!$admin&&!$monitor&&!$actor) mobile_error('Akun belum ditetapkan Admin Utama di Jumantik Mingguan.',403);
+    if (!$admin&&!$monitor&&!$actor) mobile_error('Wilayah akun belum ditetapkan. Hubungi Admin Utama.',403);
     $caseCount=$db->prepare('SELECT COUNT(*) FROM ckjw_dbd WHERE rw=? AND submitted_at>=? AND submitted_at<DATE_ADD(?,INTERVAL 1 DAY)');
     $caseCount->execute([$rw,$monday,$sunday]);
     mobile_json([

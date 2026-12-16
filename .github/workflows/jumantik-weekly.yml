@@ -7,16 +7,28 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root-test
+          MYSQL_DATABASE: jumantik_test
+          MYSQL_USER: jumantik
+          MYSQL_PASSWORD: jumantik
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring
+          extensions: mbstring, pdo_mysql
       - name: Periksa sintaks dan rekap
         run: |
           set -euo pipefail
           for file in cpanel/mobile-api/jumantik-weekly*.php cpanel/site-v3/pages/jumantik-weekly.php cpanel/site-v3/bootstrap.php cpanel/site-v3/router.php; do php -l "$file"; done
+          php qa/jumantik_assignments.php
           mkdir -p dist
           php qa/jumantik_weekly.php dist/Contoh-Rekap-Jumantik-RW01.pdf
           sudo apt-get install -y poppler-utils

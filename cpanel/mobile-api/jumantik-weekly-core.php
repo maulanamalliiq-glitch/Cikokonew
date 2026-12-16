@@ -55,6 +55,29 @@ function ckjw_assignment(PDO $db, string $uid): ?array {
     return ['uid'=>$uid,'name'=>$row['name'],'role'=>$role,'rw'=>(int)$place['rw'],'rt'=>(int)$place['rt']];
 }
 
+function ckjw_account_area(string $role, string $rt, string $rw): ?array {
+    if (!in_array($role, ['jumantik_rt', 'jumantik_rw'], true)) return null;
+    if (!preg_match('/^0?[1-5]$/D', $rw)) throw new DomainException('Pilih RW 01–05.', 422);
+    if ($role === 'jumantik_rt' && (!preg_match('/^[0-9]{1,3}$/D', $rt) || (int)$rt < 1 || (int)$rt > 99)) {
+        throw new DomainException('Isi RT antara 01 dan 99.', 422);
+    }
+    return ['rw'=>(int)$rw, 'rt'=>$role === 'jumantik_rw' ? 0 : (int)$rt];
+}
+
+function ckjw_set_assignment(PDO $db, string $uid, ?array $area): void {
+    $db->prepare('DELETE FROM ckjw_assignments WHERE uid=?')->execute([$uid]);
+    if ($area !== null) {
+        $db->prepare('INSERT INTO ckjw_assignments(uid,rw,rt) VALUES(?,?,?)
+            ON DUPLICATE KEY UPDATE uid=VALUES(uid)')->execute([$uid, $area['rw'], $area['rt']]);
+    }
+}
+
+function ckjw_coordinator(PDO $db, int $rw): ?array {
+    $query = $db->prepare('SELECT uid FROM ckjw_assignments WHERE rw=? AND rt=0');
+    $query->execute([$rw]);
+    return ckjw_assignment($db, (string)$query->fetchColumn());
+}
+
 function ckjw_range(string $date): array {
     $zone=new DateTimeZone('Asia/Jakarta');
     $day=DateTimeImmutable::createFromFormat('!Y-m-d',$date,$zone);

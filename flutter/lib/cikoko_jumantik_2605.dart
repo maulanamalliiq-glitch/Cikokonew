@@ -63,8 +63,8 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
   Future<void> submit(Map<String,dynamic> profile)async{
     if(busy||!form.currentState!.validate())return;
     if(selectedPhoto==null){notify('Lampiran foto 1 wajib dipilih.');return;}
-    if((profile['coordinator']??'').toString().isEmpty||(profile['rt']??'').toString().isEmpty||(profile['rw']??'').toString().isEmpty){
-      notify('RT/RW atau koordinator belum diatur oleh Super Admin.');return;
+    if((profile['rt']??'').toString().isEmpty||(profile['rw']??'').toString().isEmpty){
+      notify('RT/RW belum diatur oleh Admin Utama.');return;
     }
     setState(()=>busy=true);
     try{
@@ -114,7 +114,7 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
         return const Center(child:CircularProgressIndicator());
       }
       final profile=Map<String,dynamic>.from(s.data!['profile'] as Map);
-      final ready=(profile['coordinator']??'').toString().isNotEmpty&&(profile['rt']??'').toString().isNotEmpty&&(profile['rw']??'').toString().isNotEmpty;
+      final ready=(profile['rt']??'').toString().isNotEmpty&&(profile['rw']??'').toString().isNotEmpty;
       final history=List<dynamic>.from(s.data!['items']??[]);
       return RefreshIndicator(onRefresh:()async{
         setState(()=>pending=Jumantik2605Api.me(widget.api));await pending;
@@ -137,7 +137,7 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
             Text('Petugas: '+(profile['name']??'').toString()),
             Text('Koordinator: '+(profile['coordinator']??'Belum diatur').toString()),
             Text('RT/RW: '+(profile['rt']??'').toString()+' / '+(profile['rw']??'').toString()),
-            if(!ready)const Text('Lengkapi RT/RW dan koordinator melalui Super Admin.',style:TextStyle(color:Colors.red)),
+            if(!ready)const Text('Lengkapi RT/RW melalui Admin Utama.',style:TextStyle(color:Colors.red)),
           ]))),
         Card(child:Padding(padding:const EdgeInsets.all(13),
           child:Form(key:form,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

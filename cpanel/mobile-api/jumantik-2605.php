@@ -199,14 +199,19 @@ if ($action === 'admin_list' || $action === 'admin_publish' || $action === 'admi
         ? 'Laporan berhasil diterbitkan sebagai Berita Jumantik.'
         : 'Laporan ditolak. Tidak diterbitkan.']);
 }
+require_once __DIR__.'/jumantik-weekly-core.php';
+ckjw_schema($db);
 $officer = cikoko_jumantik_officer($actor);
 $uid = (string)$actor['user_id'];
+$assignment = ckjw_assignment($db,$uid);
+$assignedRw = $assignment['rw'] ?? (int)($officer['rw']??0);
+$coordinator = ckjw_coordinator($db,$assignedRw);
 $profile = [
     'name'=>(string)($officer['name']??''),
     'role'=>(string)$officer['role'],
-    'rt'=>(string)($officer['rt']??''),
-    'rw'=>(string)($officer['rw']??''),
-    'coordinator'=>(string)($officer['jumantik_coordinator']??''),
+    'rt'=>$assignment && $assignment['rt'] ? sprintf('%02d',$assignment['rt']) : (string)($officer['rt']??''),
+    'rw'=>$assignedRw ? sprintf('%02d',$assignedRw) : '',
+    'coordinator'=>$coordinator['name']??'Koordinator belum ditetapkan',
 ];
 if ($action === 'me') {
     $q = $db->prepare('SELECT tanggal,jentik,status,published_at
@@ -233,8 +238,8 @@ if ($action === 'me') {
     mobile_json(['ok'=>true,'profile'=>$profile,'items'=>array_slice($items,0,60)]);
 }
 
-if (trim($profile['rt'])==='' || trim($profile['rw'])==='' || trim($profile['coordinator'])==='') {
-    mobile_error('RT, RW, dan Koordinator belum ditetapkan oleh Super Admin.',422);
+if (trim($profile['rt'])==='' || trim($profile['rw'])==='') {
+    mobile_error('RT/RW belum ditetapkan oleh Admin Utama.',422);
 }
 $postedRole = (string)($_POST['anggota']??'');
 if ($postedRole !== $profile['role']) mobile_error('Jenis anggota tidak sesuai role akun.',403);
