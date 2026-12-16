@@ -68,6 +68,8 @@ const roleFeatures = <String,RoleFeature>{
   'reviews_manage': RoleFeature('Rekap Ulasan','Detail penilaian pengguna dan cetak PDF','Rekap Ulasan',capability:'content:create'),
   'services_manage': RoleFeature('Kelola Layanan Terpadu','Atur logo, judul, keterangan dan tautan layanan warga','Kelola Layanan Terpadu',capability:'role:manage'),
   'bendahara_manage': RoleFeature('Manajemen Bendahara RT/RW','Khusus Admin Utama: akun, wilayah, status Bendahara RT dan RW','Manajemen Bendahara RT/RW',capability:'role:manage'),
+  'jumantik_monitor': RoleFeature('Monitoring Wilayah','Rekap mingguan RT dan jumlah laporan DBD','Monitoring Wilayah'),
+  'jumantik_dbd': RoleFeature('Laporan Kasus DBD','Kirim laporan dan foto surat rumah sakit','Laporan Kasus DBD'),
   'monitor': RoleFeature('Monitoring Wilayah','Ringkasan seluruh laporan wilayah','Monitoring Wilayah',connected:false),
   'approval': RoleFeature('Persetujuan Lurah','Persetujuan dokumen resmi','Persetujuan Lurah',connected:false),
   'attendance': RoleFeature('Kehadiran','Absensi pegawai dan jadwal','Kehadiran',connected:false),
@@ -134,7 +136,11 @@ List<RoleFeature> modulesForRole(String role, Map<String,bool> caps) {
  final names=<String>{...(roleMenus[role]??roleMenus['warga']!)};
  if(!roleMenus.containsKey(role))names.remove('bank_sampah');
  if(role!='admin'&&role!='admin_kelurahan')names.add('jumantik');
- if(role=='jumantik_rt'||role=='jumantik_rw')names.add('jumantik_rt_rw');
+ if(role=='jumantik_rt'||role=='jumantik_rw')names.addAll(['jumantik_rt_rw','jumantik_dbd']);
+ if(const {'jumantik_rw','lurah','asn','pejabat','admin'}.contains(role)){
+   names.remove('monitor');
+   names.add('jumantik_monitor');
+ }
  names.add('activity_public');
  if(role=='admin')names.add('activity_admin');
  names.add('jumantik_news');

@@ -2,11 +2,22 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-core.php';
-v3_require_account();
-$admin=is_admin();
-$role=portal_role();
+$native=defined('CKJW_NATIVE_API');
+if ($native) {
+    require_once dirname(__DIR__,2).'/mobile-api/bootstrap.php';
+    $session=mobile_auth();
+    $role=(string)$session['user_role'];
+    $admin=$role==='admin';
+    $uid=(string)$session['user_id'];
+} else {
+    v3_require_account();
+    $admin=is_admin();
+    $role=portal_role();
+    $uid=(string)(portal_user()['id']??'');
+}
 $monitor=!$admin&&ckjw_can_monitor($role);
 if (!$admin&&!$monitor && !in_array($role,['jumantik_rt','jumantik_rw'],true)) {
+    if ($native) mobile_error('Akses khusus petugas Jumantik dan pejabat pemantau.',403);
     http_response_code(403);
     exit('Akses khusus petugas Jumantik dan pejabat pemantau.');
 }
@@ -16,7 +27,6 @@ header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 $db=mobile_db();
 ckjw_schema($db);
-$uid=(string)(portal_user()['id']??'');
 $actor=($admin||$monitor)?null:ckjw_assignment($db,$uid);
 $date=(string)($_GET['tanggal']??(new DateTimeImmutable('today',new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'));
 $action=(string)($_POST['action']??'');
@@ -55,8 +65,8 @@ try {
         echo $pdf; exit;
     }
     if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
-        if ($monitor) { http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
-        if (!v3_csrf_valid()) throw new DomainException('Sesi formulir berakhir. Muat ulang halaman.');
+        if ($monitor) { if ($native) mobile_error('Akses hanya untuk pemantauan.',403); http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
+        if (!$native && !v3_csrf_valid()) throw new DomainException('Sesi formulir berakhir. Muat ulang halaman.');
         if ($action==='assign' && $admin) {
             $target=(string)($_POST['uid']??'');
             $account=ckjw_accounts()[$target]??null;
@@ -124,6 +134,7 @@ try {
             http_response_code(403);
             throw new DomainException('Akun ini tidak dapat melakukan tindakan tersebut.');
         }
+        if ($native) mobile_json(['ok'=>true]);
         v3_flash('success','Perubahan tersimpan.');
         header('Location: '.v3_path($current).'?'.http_build_query(['rw'=>$rw?:1,'tanggal'=>$date]),true,303);
         exit;
@@ -133,6 +144,19 @@ try {
 } catch (Throwable $e) {
     error_log('[Jumantik mingguan] '.get_class($e));
     $error='Layanan belum dapat menyimpan atau membuka data. Coba lagi.';
+}
+if ($native) {
+    if ($error!=='') mobile_error($error,422);
+    if (!$admin&&!$monitor&&!$actor) mobile_error('Akun belum ditetapkan Admin Utama di Jumantik Mingguan.',403);
+    $caseCount=$db->prepare('SELECT COUNT(*) FROM ckjw_dbd WHERE rw=? AND submitted_at>=? AND submitted_at<DATE_ADD(?,INTERVAL 1 DAY)');
+    $caseCount->execute([$rw,$monday,$sunday]);
+    mobile_json([
+        'ok'=>true,'rw'=>$rw,'rt'=>$actor['rt']??0,'monday'=>$monday,'sunday'=>$sunday,
+        'locked'=>is_string($document),'coordinator'=>$coordinator['name']??null,
+        'settings'=>CKJW_SETTINGS,'can_recap'=>$canRecap,
+        'rows'=>$canRecap?$rows:array_values(array_filter($rows,static fn($r)=>$r['rt']===$actor['rt'])),
+        'dbd_count'=>$canRecap?(int)$caseCount->fetchColumn():null,
+    ]);
 }
 $csrf='<input type="hidden" name="csrf" value="'.v3_h(csrf()).'">';
 v3_page_start('Jumantik Mingguan');

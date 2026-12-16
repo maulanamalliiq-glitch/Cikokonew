@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'cikoko_jumantik_native.dart';
 import 'api.dart';
 
 abstract final class Jumantik2605Api {
@@ -120,15 +120,14 @@ class _JumantikRtRw2605State extends State<JumantikRtRw2605>{
         setState(()=>pending=Jumantik2605Api.me(widget.api));await pending;
       },child:ListView(padding:const EdgeInsets.all(14),children:[
         FilledButton.icon(
-          onPressed:() async {
-            final uri=Uri.parse(CikokoApi.root).resolve('/jumantik-mingguan');
-            if(!await launchUrl(uri,mode:LaunchMode.platformDefault) && context.mounted){
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content:Text('Halaman Jumantik Mingguan belum dapat dibuka.')));
-            }
-          },
+          onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+            builder:(_)=>Scaffold(
+              appBar:AppBar(title:const Text('Rekap Jumantik Mingguan')),
+              body:CikokoJumantikNative(api:widget.api,role:(widget.api.profile?['role']??'').toString()),
+            ),
+          )),
           icon:const Icon(Icons.calendar_month_outlined),
-          label:const Text('Rekap mingguan dan laporan DBD'),
+          label:const Text('Rekap mingguan'),
         ),
         const CikokoSectionBand('Laporan Jumantik RT/RW', icon: Icons.fact_check_outlined),
         const SizedBox(height:9),

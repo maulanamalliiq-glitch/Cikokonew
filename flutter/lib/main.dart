@@ -30,6 +30,7 @@ import 'structured_drawer.dart';
 import 'integrated_services.dart';
 import 'service_requirements.dart';
 import 'cikoko_jumantik_2605.dart';
+import 'cikoko_jumantik_native.dart';
 import 'app_update_2606.dart';
 import 'jumantik_review_2606.dart';
 import 'cikoko_jumantik_mandiri_2607.dart';
@@ -661,14 +662,20 @@ class _HomeState extends State<HomePage> {
     case 'Wilayah Ketua RT/RW':return RtRwOfficerManager(api:api);
     case 'Laporan Jumantik':
       return Jumantik2605Api.isStaff(role)
-        ?JumantikRtRw2605(api:api)
+        ?(role=='jumantik_rw'?CikokoJumantikNative(api:api,role:role):JumantikRtRw2605(api:api))
         :(!guest && CikokoJumantikMandiri2607.eligible(role)
           ?JumantikMandiriWarga2607(api:api)
           :const Center(child:Text('Silakan masuk untuk Jumantik Mandiri.')));
     case 'Laporan Jumantik RT/RW':
       return Jumantik2605Api.isStaff(role)
-        ?JumantikRtRw2605(api:api)
+        ?(role=='jumantik_rw'?CikokoJumantikNative(api:api,role:role):JumantikRtRw2605(api:api))
         :const Center(child:Text('Form khusus akun Jumantik RT/RW.'));
+    case 'Monitoring Wilayah':
+      return const {'jumantik_rw','lurah','asn','pejabat','admin'}.contains(role)
+        ?CikokoJumantikNative(api:api,role:role):featureUnavailable(section);
+    case 'Laporan Kasus DBD':
+      return Jumantik2605Api.isStaff(role)
+        ?CikokoJumantikNative(api:api,role:role,cases:true):featureUnavailable(section);
     case 'Jumantik Mandiri':
       return !guest&&CikokoJumantikMandiri2607.eligible(role)
         ?JumantikMandiriWarga2607(api:api)
