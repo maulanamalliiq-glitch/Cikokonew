@@ -1,7 +1,7 @@
 name: Cikoko Smart iPhone PWA
 on:
   push:
-    branches: [feat/jumantik-mingguan-dbd, feat/lurah-lpj-2631, feat/final-2636, feat/terpadu-2636, feat/rombak-2636]
+    branches: [feat/penugasan-asn-bidang, feat/jumantik-mingguan-dbd, feat/lurah-lpj-2631, feat/final-2636, feat/terpadu-2636, feat/rombak-2636]
     paths:
       - 'web-pwa/**'
       - 'flutter/lib/**'
@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.48' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || '2.6.31' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2648' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || '2631' }}
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2.6.49' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.48' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || '2.6.31' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2649' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2648' || (github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || '2631' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -133,3 +133,20 @@ jobs:
           name: CikokoSmart-iPhone-2631-icon-browser-preview
           path: /tmp/ck-browser-test/preview*.png
           if-no-files-found: ignore
+
+      - name: Buat ZIP staging cPanel dan PWA ASN
+        if: github.ref == 'refs/heads/feat/penugasan-asn-bidang'
+        run: |
+          set -euo pipefail
+          for rel in mobile-api/asn-assignment-core.php mobile-api/asn-assignments.php mobile-api/asn-unit-reports.php mobile-api/index.php mobile-api/jumantik-weekly-pdf.php mobile-api/permissions.php mobile-api/pjlp_attendance_2557.php mobile-api/pppk_performance.php site-v3/pages/admin.php site-v3/pages/asn-assignments.php site-v3/pages/jumantik-weekly.php site-v3/router.php; do
+            php -l "cpanel/$rel"
+            install -D -m 0644 "cpanel/$rel" "patch/$rel"
+          done
+          (cd patch && zip -qr "$GITHUB_WORKSPACE/CikokoSmart-2649-cPanel-PWA-STAGING.zip" .)
+          unzip -tq CikokoSmart-2649-cPanel-PWA-STAGING.zip
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/feat/penugasan-asn-bidang'
+        with:
+          name: CikokoSmart-2649-cPanel-PWA-STAGING
+          path: CikokoSmart-2649-cPanel-PWA-STAGING.zip
+          if-no-files-found: error

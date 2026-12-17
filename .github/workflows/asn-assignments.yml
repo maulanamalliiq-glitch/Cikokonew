@@ -33,12 +33,17 @@ jobs:
           php qa/asn_assignments.php
           php -l cpanel/mobile-api/asn-unit-reports.php
           php -l cpanel/mobile-api/index.php
+          php -l cpanel/mobile-api/permissions.php
+          php -l cpanel/mobile-api/pppk_performance.php
+          php -l cpanel/mobile-api/pjlp_attendance_2557.php
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.41.5'
           channel: stable
       - name: Periksa tipe dan uji Flutter
         working-directory: flutter
         run: |
+          flutter create --platforms=android --project-name=cikoko .
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
