@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
+import 'cikoko_weekly_jumantik_news.dart';
 
 class CikokoHomeJumantikStatus extends StatefulWidget {
   const CikokoHomeJumantikStatus({super.key, required this.onNews});
@@ -22,7 +23,6 @@ class _CikokoHomeJumantikStatusState extends State<CikokoHomeJumantikStatus> {
   ];
   DateTime _month = DateTime.now().toUtc().add(const Duration(hours: 7));
   late Future<Map<String, dynamic>> _data = _loadSummary();
-  late final Future<List<dynamic>> _news = _loadNews();
 
   Future<Map<String, dynamic>> _load(String path, Map<String, String> params) async {
     final url = Uri.parse(CikokoApi.root).resolve(path).replace(queryParameters: params);
@@ -36,9 +36,6 @@ class _CikokoHomeJumantikStatusState extends State<CikokoHomeJumantikStatus> {
     return (await _load('jumantik-summary.php', {'bulan': period}))['summary']
         as Map<String, dynamic>;
   }
-
-  Future<List<dynamic>> _loadNews() async =>
-      (await _load('jumantik-2605.php', {'action': 'news'}))['items'] as List<dynamic>;
 
   Future<void> _selectMonth() async {
     final now = DateTime.now().toUtc().add(const Duration(hours: 7));
@@ -114,25 +111,7 @@ class _CikokoHomeJumantikStatusState extends State<CikokoHomeJumantikStatus> {
         const Expanded(child: Text('Berita Jumantik RT/RW', style: TextStyle(fontWeight: FontWeight.bold))),
         TextButton(onPressed: widget.onNews, child: const Text('Lihat semua')),
       ]),
-      FutureBuilder<List<dynamic>>(future: _news, builder: (context, snapshot) {
-        final articles = snapshot.data ?? const [];
-        if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-        if (snapshot.hasError) return const Text('Berita belum tersedia.');
-        if (articles.isEmpty) return const Text('Belum ada berita yang diterbitkan.');
-        return Column(children: [
-          for (final article in articles.take(2)) Card(clipBehavior: Clip.antiAlias, child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (article['photo_url'] is String &&
-                  (article['photo_url'] as String).startsWith('/mobile-api/jumantik-2605.php?action=photo&id='))
-                Image.network(Uri.parse(CikokoApi.root).resolve(article['photo_url'] as String).toString(),
-                  height: 142, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const SizedBox.shrink()),
-              ListTile(onTap: widget.onNews, title: const Text('Pemeriksaan Jumantik'),
-                subtitle: Text('RT ${article['rt']} / RW ${article['rw']} · ${article['tanggal']}')),
-            ],
-          )),
-        ]);
-      }),
+      const CikokoWeeklyJumantikCards(limit: 2),
     ]);
   }
 }

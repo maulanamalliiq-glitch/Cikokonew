@@ -13,8 +13,12 @@ v3_page_start('Berita Jumantik Cikoko','jumantik');
   </div>
   <a class="civic-action civic-action-outline" href="<?=v3_h(v3_path('publikasi-kegiatan?jenis=jumantik'))?>">Publikasi kegiatan ↗</a>
  </header>
+ <section aria-label="Rekap mingguan terverifikasi">
+  <h2>Berita mingguan RT/RW</h2>
+  <?php $weeklyNewsLimit=60; require __DIR__.'/jumantik-weekly-news-cards.php'; ?>
+ </section>
  <section aria-labelledby="civic-jumantik-results">
-  <header class="civic-section-head"><h2 id="civic-jumantik-results">Hasil pemeriksaan</h2></header>
+  <header class="civic-section-head"><h2 id="civic-jumantik-results">Arsip berita pemeriksaan</h2></header>
   <?php if(!$items):?>
    <p class="civic-empty">Belum ada hasil pemeriksaan yang diterbitkan.</p>
   <?php else:?>

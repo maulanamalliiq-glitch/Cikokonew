@@ -29,8 +29,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
   final _rt = TextEditingController();
   final _building = TextEditingController();
   int _setting = 0;
-  bool _inspected = true;
-  bool _positive = false;
+  final _pointResults = List<String>.filled(7, 'skip');
+  XFile? _inspectionPhoto;
   late DateTime _date = DateTime.now();
   int _rw = 1;
   bool _busy = false;
@@ -83,7 +83,11 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       _decode(await (() async => http.Response.fromStream(await request.send()))()
         .timeout(const Duration(seconds: 35)));
       if (!mounted) return;
-      if (action == 'inspection') _building.clear();
+      if (action == 'inspection') {
+        _building.clear();
+        _pointResults.fillRange(0, _pointResults.length, 'skip');
+        _inspectionPhoto = null;
+      }
       if (action == 'dbd') {
         _patient.clear(); _address.clear(); _age.clear(); _rt.clear(); _letter = null;
       }
@@ -128,15 +132,57 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       mimeType: 'image/jpeg'), upload: 'signature');
   }
 
-  Future<void> _pick() async {
+  Future<void> _pick({bool inspection = false}) async {
     try {
       final file = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (!mounted || file == null) return;
-      setState(() => _letter = file);
+      setState(() {
+        if (inspection) {
+          _inspectionPhoto = file;
+        } else {
+          _letter = file;
+        }
+      });
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Foto belum dapat dipilih.')));
     }
+  }
+
+  Future<void> _approve(List<dynamic> candidates) async {
+    final chosen = <String>{};
+    final confirmed = await showDialog<bool>(context: context, builder: (dialog) =>
+      StatefulBuilder(builder: (context, change) => AlertDialog(
+        title: const Text('Sahkan rekap dan terbitkan berita?'),
+        content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            const Text('Centang foto yang boleh tampil ke publik. Ringkasan terbit meski tanpa foto.'),
+            for (final candidate in candidates)
+              if (candidate['photo_id'] case final String id) ...[
+                Image.network(_url().replace(queryParameters: {
+                  ..._url().queryParameters, 'foto_pratinjau': id,
+                }).toString(), headers: widget.api.authHeaders(), height: 135, fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Text('Foto gagal dibuka')),
+                CheckboxListTile(value: chosen.contains(id),
+                  title: Text('Terbitkan foto RT ${candidate['rt']}'),
+                  onChanged: (value) => change(() {
+                    if (value == true) {
+                      chosen.add(id);
+                    } else {
+                      chosen.remove(id);
+                    }
+                  })),
+              ],
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Sahkan dan terbitkan')),
+        ],
+      )));
+    if (!mounted || confirmed != true) return;
+    final ids = chosen.toList();
+    await _submit('approve', {for (var i = 0; i < ids.length; i++) 'publish_photos[$i]': ids[i]});
   }
 
   @override
@@ -186,6 +232,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       final data = snapshot.data!;
       final settings = data['settings'] as List;
       final rows = data['rows'] as List;
+      final points = data['points'] as List?;
       final locked = data['locked'] == true;
       final status = data['status'];
       final waiting = status == 'pending';
@@ -216,7 +263,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
             OutlinedButton.icon(onPressed: _busy ? null : () => _pdf(data),
               icon: const Icon(Icons.picture_as_pdf), label: Text(status == 'verified' ? 'Buka PDF rekap' : 'Pratinjau rekap')),
             if (data['can_verify'] == true) FilledButton(
-              onPressed: _busy ? null : () => _submit('approve', {}),
+              onPressed: _busy ? null : () => _approve(data['photo_candidates'] as List? ?? const []),
               child: const Text('Sahkan rekap sebagai Kasipem')),
             if (waiting && (data['can_verify'] == true || widget.role == 'jumantik_rw'))
               OutlinedButton(onPressed: _busy ? null : () => _submit('return', {}),
@@ -247,27 +294,51 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
                 Text('Tatanan Diperiksa', style: Theme.of(context).textTheme.titleMedium),
                 _field(_building, 'Kode atau alamat bangunan'),
                 DropdownButtonFormField<int>(
+                  key: ValueKey(_setting),
                   initialValue: _setting,
                   decoration: const InputDecoration(labelText: 'Tatanan'),
                   items: [for (var i = 0; i < settings.length; i++) DropdownMenuItem(value: i, child: Text('${settings[i]}'))],
                   onChanged: _busy ? null : (value) => setState(() => _setting = value ?? 0),
                 ),
-                SwitchListTile(title: const Text('Diperiksa'), subtitle: Text(_inspected ? 'Ya' : 'Tidak'),
-                  value: _inspected, onChanged: _busy ? null : (value) => setState(() {
-                    _inspected = value;
-                    if (!value) _positive = false;
-                  })),
-                SwitchListTile(title: const Text('Jentik (+)'), subtitle: Text(_positive ? 'Ya' : 'Tidak'),
-                  value: _positive, onChanged: _busy || !_inspected ? null : (value) => setState(() => _positive = value)),
-                FilledButton(onPressed: _busy ? null : () {
-                  if (!_form.currentState!.validate()) return;
-                  _submit('inspection', {'building': _building.text, 'setting_id': '$_setting',
-                    'inspected': _inspected ? '1' : '0', 'positive': _positive ? '1' : '0'});
-                }, child: const Text('Simpan pemeriksaan')),
+                if (points != null && points.length == _pointResults.length) ...[
+                  for (var i = 0; i < points.length; i++)
+                    Padding(padding: const EdgeInsets.only(bottom: 8),
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('$i-${_pointResults[i]}'),
+                        initialValue: _pointResults[i],
+                        decoration: InputDecoration(labelText: '${points[i]}'),
+                        items: const [
+                          DropdownMenuItem(value: 'skip', child: Text('Tidak diperiksa')),
+                          DropdownMenuItem(value: 'negative', child: Text('Tidak ada jentik')),
+                          DropdownMenuItem(value: 'positive', child: Text('Ada jentik')),
+                        ],
+                        onChanged: _busy ? null : (value) => setState(() => _pointResults[i] = value ?? 'skip'),
+                      )),
+                  OutlinedButton.icon(onPressed: _busy || !_pointResults.any((p) => p != 'skip') ? null : () => _pick(inspection: true),
+                    icon: const Icon(Icons.photo_outlined), label: Text(_inspectionPhoto?.name ?? 'Tambah foto dokumentasi')),
+                  const Text('Pilih foto tanpa identitas warga. Kasipem memilih foto untuk berita.'),
+                  FilledButton(onPressed: _busy ? null : () {
+                    if (!_form.currentState!.validate()) return;
+                    _submit('inspection', {'building': _building.text, 'setting_id': '$_setting',
+                      for (var i = 0; i < _pointResults.length; i++) 'points[$i]': _pointResults[i]},
+                      file: _inspectionPhoto, upload: 'photo');
+                  }, child: const Text('Simpan satu laporan bangunan')),
+                ] else const Text('Form pemeriksaan memerlukan patch cPanel 2645.'),
               ],
             )),
             for (final item in data['inspections'] as List? ?? const [])
-              ListTile(title: Text('${item['building']}'),
+              ListTile(
+                onTap: _busy || locked || waiting ? null : () => setState(() {
+                  _building.text = '${item['building']}';
+                  _setting = (item['setting_id'] as num).toInt();
+                  _inspectionPhoto = null;
+                  final saved = item['points'];
+                  final decoded = saved is String ? jsonDecode(saved) as List : const [];
+                  for (var i = 0; i < _pointResults.length; i++) {
+                    _pointResults[i] = decoded.length == _pointResults.length ? '${decoded[i]}' : 'skip';
+                  }
+                }),
+                title: Text('${item['building']}'),
                 subtitle: Text('${settings[(item['setting_id'] as num).toInt()]} · ${item['inspected'] == 0 ? 'Tidak diperiksa' : (item['positive'] == 1 ? 'Jentik positif' : 'Jentik negatif')}')),
           ],
         ],

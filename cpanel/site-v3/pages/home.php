@@ -5,7 +5,6 @@ $services=array_slice(v3_content('layanan'),0,8);
 $news=array_slice(v3_content('berita'),0,9);
 $announcements=array_slice(v3_content('pengumuman'),0,8);
 require_once __DIR__.'/../modules/innovation-catalog.php';
-require_once __DIR__.'/../modules/jumantik-core.php';
 $innovations=cki_list();
 $accountHref=is_admin()?v3_path('admin'):(v3_logged_in()?v3_path('akun'):v3_path('login'));
 $announcementCount=count($announcements);
@@ -94,9 +93,10 @@ v3_page_start('Beranda','home');
 <div class="ck-api-message" id="ck-kos-status" role="status">Memuat data kos terverifikasi…</div><div class="ck-horizontal-cards ck-kos-track" id="ck-kos-preview" data-kos-list data-limit="4"></div>
 </section>
 
-<section class="ck-section" id="berita-jumantik" aria-labelledby="jumantik-heading"><div class="ck-section-heading"><div><div class="ck-overline">LINGKUNGAN SEHAT</div><h2 id="jumantik-heading">Berita Jumantik RT/RW</h2><p>Hasil pemantauan jentik Jumantik RT/RW yang sudah diperiksa oleh Super Admin.</p></div><a class="ck-text-link" href="<?=v3_h(v3_path('berita-jumantik'))?>">Lihat semua berita Jumantik ↗</a></div>
-<div class="ckj-tiles"><?php foreach(ckj_public_items(3) as $item):?><article class="ckj-card ckj-story"><img src="<?=v3_h($item['photo_url'])?>" alt="Dokumentasi Jumantik Cikoko" loading="lazy"><div><small>RT <?=v3_h($item['rt'])?> / RW <?=v3_h($item['rw'])?></small><h2>Pemeriksaan Jumantik <?=v3_h(date('d M Y',strtotime((string)$item['tanggal'])))?></h2><p>Jentik: <?=v3_h($item['jentik']==='ada'?'Ada':'Tidak')?></p></div></article><?php endforeach;?></div>
-<?php if(!ckj_public_items(1)):?><div class="ckj-card"><p>Belum ada Berita Jumantik yang diterbitkan.</p></div><?php endif;?></section>
+<section class="ck-section" id="berita-jumantik" aria-labelledby="jumantik-heading">
+ <div class="ck-section-heading"><h2 id="jumantik-heading">Berita Jumantik RT/RW</h2><a class="ck-text-link" href="<?=v3_h(v3_path('berita-jumantik'))?>">Lihat semua ↗</a></div>
+ <?php $weeklyNewsLimit=2; require __DIR__.'/jumantik-weekly-news-cards.php'; ?>
+</section>
 <section class="ck-section ck-profile-section" id="profil"><div class="ck-profile-copy"><div class="ck-overline">PROFIL WILAYAH</div><h2>Kenali Kelurahan Cikoko</h2><p>Kelurahan Cikoko merupakan bagian dari Kecamatan Pancoran, Kota Administrasi Jakarta Selatan. Temukan informasi wilayah, struktur pelayanan, dan program yang dikelola oleh kelurahan.</p><a href="https://www.google.com/maps/search/?api=1&amp;query=Kelurahan+Cikoko+Jakarta+Selatan" target="_blank" rel="noopener noreferrer" class="button ck-button-light">Lihat lokasi di peta ↗</a></div><div class="ck-profile-location"><span class="ck-map-symbol">⌖</span><b>Kantor Kelurahan Cikoko</b><small>Kecamatan Pancoran · Jakarta Selatan</small><span class="ck-location-pill">Peta lokasi tersedia ↗</span></div></section>
 <section class="ck-section ck-help-section ck-ppid" id="ppid"><div><span class="ck-overline">INFORMASI PUBLIK</span><h2>PPID & Informasi Pelayanan</h2><p>Permohonan informasi dan pengaduan layanan dapat disampaikan melalui saluran resmi kelurahan. Dokumen hanya dipublikasikan setelah diverifikasi admin; jangan mengirim data identitas melalui kolom publik.</p></div><div class="ck-help-actions"><a class="button ck-button-light" href="<?=v3_h($accountHref)?>">Akun Layanan →</a><button class="button button-primary" type="button" data-open-chat>Hubungi Petugas ↗</button></div></section>
 <section class="ck-section" id="inovasi"><div class="ck-section-heading"><div><div class="ck-overline">TERUS BERINOVASI</div><h2>Inovasi Kelurahan</h2><p>Program dan kegiatan yang dibagikan pengelola kelurahan.</p></div></div>

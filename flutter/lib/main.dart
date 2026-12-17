@@ -31,6 +31,7 @@ import 'integrated_services.dart';
 import 'service_requirements.dart';
 import 'cikoko_jumantik_2605.dart';
 import 'cikoko_jumantik_native.dart';
+import 'cikoko_weekly_jumantik_news.dart';
 import 'app_update_2606.dart';
 import 'jumantik_review_2606.dart';
 import 'cikoko_jumantik_mandiri_2607.dart';
@@ -681,7 +682,13 @@ class _HomeState extends State<HomePage> {
         ?JumantikMandiriWarga2607(api:api)
         :const Center(child:Text('Jumantik Mandiri untuk akun selain Admin.'));
     case 'Berita Jumantik Cikoko':
-      return const JumantikNews2605();
+      return DefaultTabController(length: 2, child: Column(children: [
+        const TabBar(tabs: [Tab(text: 'Berita mingguan'), Tab(text: 'Arsip berita')]),
+        Expanded(child: TabBarView(children: [
+          ListView(padding: const EdgeInsets.all(12), children: const [CikokoWeeklyJumantikCards()]),
+          const JumantikNews2605(),
+        ])),
+      ]));
     case 'Berita Jumantik Mandiri Warga':
       return const JumantikMandiriNews2607();
     case 'Verifikasi Jumantik Mandiri':

@@ -4,6 +4,7 @@ declare(strict_types=1);
 $root=sys_get_temp_dir().'/cikoko-2623-jumantik-'.bin2hex(random_bytes(8));
 mkdir($root.'/pages',0700,true);mkdir($root.'/modules',0700,true);
 copy(__DIR__.'/../cpanel/site-v3/pages/berita-jumantik.php',$root.'/pages/berita-jumantik.php');
+file_put_contents($root.'/pages/jumantik-weekly-news-cards.php','<p>Berita mingguan fixture</p>');
 file_put_contents($root.'/modules/jumantik-core.php', <<<'STUB'
 <?php
 function ckj_public_items(int $limit):array {return $GLOBALS['fixture'];}
@@ -33,5 +34,6 @@ try {
 }finally{
     restore_error_handler();
     unlink($root.'/pages/berita-jumantik.php');unlink($root.'/modules/jumantik-core.php');
+    unlink($root.'/pages/jumantik-weekly-news-cards.php');
     rmdir($root.'/pages');rmdir($root.'/modules');rmdir($root);
 }

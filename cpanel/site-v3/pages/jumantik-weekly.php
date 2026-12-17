@@ -26,7 +26,9 @@ require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-pdf.php';
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 $db=mobile_db();
+require_once dirname(__DIR__,2).'/mobile-api/jumantik-weekly-news-core.php';
 ckjw_schema($db);
+ckjw_news_schema($db);
 $actor=($admin||$monitor)?null:ckjw_assignment($db,$uid);
 $kasipem=ckjw_kasipem($db,ckjw_accounts());
 $isKasipem=$role==='asn' && $kasipem && (string)$kasipem['id']===$uid;
@@ -59,6 +61,19 @@ try {
         header('Content-Disposition: attachment; filename="Bukti-DBD.'.($info[2]===IMAGETYPE_JPEG?'jpg':'png').'"');
         echo $bytes; exit;
     }
+    if (isset($_GET['foto_pratinjau'])) {
+        $id=$_GET['foto_pratinjau'];
+        if (!$isKasipem || !is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id)) {
+            http_response_code(403); exit;
+        }
+        $q=$db->prepare('SELECT photo FROM ckjw_inspection_details WHERE photo_id=? AND rw=? AND monday=?');
+        $q->execute([$id,$rw,$monday]);
+        $image=$q->fetchColumn();
+        if (!is_string($image)) { http_response_code(404); exit; }
+        header('Content-Type: image/jpeg');
+        echo $image; exit;
+    }
+
     if (isset($_GET['pdf'])) {
         if (!$canRecap || $status!=='verified' || !is_string($document)) {
             if ($native) mobile_error('PDF tersedia setelah diverifikasi Kasipem.',403);
@@ -93,8 +108,16 @@ try {
             $building=mobile_text($_POST['building']??'',160);
             if ($building==='') throw new DomainException('Isi kode atau alamat bangunan.');
             $setting=ckjw_integer($_POST['setting_id']??null,0,count(CKJW_SETTINGS)-1);
-            $inspected=ckjw_integer($_POST['inspected']??null,0,1);
-            $positive=$inspected?ckjw_integer($_POST['positive']??null,0,1):0;
+            $points=null;
+            if (isset($_POST['points'])) {
+                [$points,$inspected,$positive]=ckjw_point_results($_POST['points']);
+            } else {
+                $inspected=ckjw_integer($_POST['inspected']??null,0,1);
+                $positive=$inspected?ckjw_integer($_POST['positive']??null,0,1):0;
+            }
+            $photo=($_FILES['photo']['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE
+                ? null : ckjw_publication_photo($_FILES['photo']);
+            if ($photo!==null && !$inspected) throw new DomainException('Pilih hasil pemeriksaan sebelum menambahkan foto.');
             $key=hash('sha256',mb_strtolower(preg_replace('/\s+/u',' ',trim($building)),'UTF-8'),true);
             $db->beginTransaction();
             try {
@@ -110,6 +133,17 @@ try {
                 $db->prepare('INSERT INTO ckjw_inspections(rw,monday,rt,building_key,building,setting_id,inspected,positive,inspected_on) VALUES(?,?,?,?,?,?,?,?,?)
                     ON DUPLICATE KEY UPDATE building=VALUES(building),setting_id=VALUES(setting_id),inspected=VALUES(inspected),positive=VALUES(positive),inspected_on=VALUES(inspected_on)')
                     ->execute([$rw,$monday,$actor['rt'],$key,$building,$setting,$inspected,$positive,$date]);
+                if ($points!==null) {
+                    $db->prepare('INSERT INTO ckjw_inspection_details(rw,monday,rt,building_key,points,photo_id,photo)
+                      VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE points=VALUES(points),
+                        photo_id=COALESCE(VALUES(photo_id),photo_id),photo=COALESCE(VALUES(photo),photo)')
+                      ->execute([$rw,$monday,$actor['rt'],$key,json_encode($points,JSON_THROW_ON_ERROR),
+                          $photo!==null?bin2hex(random_bytes(16)):null,$photo]);
+                } else {
+                    $q=$db->prepare('SELECT 1 FROM ckjw_inspection_details WHERE rw=? AND monday=? AND rt=? AND building_key=?');
+                    $q->execute([$rw,$monday,$actor['rt'],$key]);
+                    if ($q->fetchColumn()) throw new DomainException('Gunakan versi terbaru untuk mengubah rincian pemeriksaan ini.');
+                }
                 $counts=ckjw_inspection_totals(ckjw_inspections($db,$rw,$monday,$actor['rt']));
                 $db->prepare('INSERT INTO ckjw_reports(rw,monday,rt,uid,officer,counts) VALUES(?,?,?,?,?,?)
                     ON DUPLICATE KEY UPDATE uid=VALUES(uid),officer=VALUES(officer),counts=VALUES(counts)')
@@ -166,7 +200,14 @@ try {
                 $currentReview=ckjw_review($db,$rw,$monday);
                 if ($currentReview['status']!=='pending') throw new DomainException('Belum ada rekap yang diajukan.');
                 if ($action==='approve') {
-                    $pdf=ckjw_pdf(ckjw_rows($db,$rw,$monday),$rw,$thursday,$currentReview['coordinator'],$currentReview['signature'],(string)$kasipem['name']);
+                    $verifiedRows=ckjw_rows($db,$rw,$monday);
+                    $selection=$_POST['publish_photos']??[];
+                    if (!is_array($selection) || count($selection)>5000) throw new DomainException('Pilihan foto tidak valid.');
+                    foreach ($selection as $id) {
+                        if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id)) throw new DomainException('Pilihan foto tidak valid.');
+                    }
+                    ckjw_publish_news($db,$rw,$monday,$verifiedRows,$selection);
+                    $pdf=ckjw_pdf($verifiedRows,$rw,$thursday,$currentReview['coordinator'],$currentReview['signature'],(string)$kasipem['name']);
                     $db->prepare('UPDATE ckjw_periods SET document=? WHERE rw=? AND monday=?')->execute([$pdf,$rw,$monday]);
                     $db->prepare("UPDATE ckjw_reviews SET status='verified',verifier=?,verified_at=UTC_TIMESTAMP() WHERE rw=? AND monday=?")
                         ->execute([$kasipem['name'],$rw,$monday]);
@@ -290,13 +331,19 @@ v3_page_start('Jumantik Mingguan');
  <?php endif;?>
  <?php if(($actor['role']??'')==='jumantik_rt'&&!is_string($document)&&$status!=='pending'):?>
  <h3>Tatanan Diperiksa</h3>
- <form method="post"><?=$csrf?><input type="hidden" name="action" value="inspection">
+ <form method="post" enctype="multipart/form-data"><?=$csrf?><input type="hidden" name="action" value="inspection">
  <label>Kode atau alamat bangunan <input name="building" maxlength="160" required></label>
  <label>Tatanan <select name="setting_id">
  <?php foreach(CKJW_SETTINGS as $i=>$name):?><option value="<?=$i?>"><?=v3_h($name)?></option><?php endforeach;?>
  </select></label>
- <label>Diperiksa <select name="inspected"><option value="1">Ya</option><option value="0">Tidak</option></select></label>
- <label>Jentik (+) <select name="positive"><option value="0">Tidak</option><option value="1">Ya</option></select></label>
+ <fieldset><legend>Hasil pemeriksaan tiap titik air</legend>
+ <?php foreach(CKJW_POINTS as $index=>$point):?>
+ <label><?=v3_h($point)?> <select name="points[<?=$index?>]">
+ <option value="skip">Tidak diperiksa</option><option value="negative">Tidak ada jentik</option><option value="positive">Ada jentik</option>
+ </select></label><?php endforeach;?>
+ </fieldset>
+ <label>Foto dokumentasi opsional <input type="file" name="photo" accept="image/jpeg,image/png"></label>
+ <p>Pilih foto kegiatan tanpa identitas warga. Kasipem memilih foto yang boleh tampil di Berita Jumantik.</p>
  <button class="button button-primary">Simpan pemeriksaan</button></form>
  <ul><?php foreach(ckjw_inspections($db,$rw,$monday,$actor['rt']) as $item):?>
  <li><?=v3_h($item['building'])?> · <?=v3_h(CKJW_SETTINGS[(int)$item['setting_id']])?> · <?=!$item['inspected']?'Tidak diperiksa':($item['positive']?'Jentik positif':'Jentik negatif')?></li>
@@ -324,7 +371,17 @@ v3_page_start('Jumantik Mingguan');
  <?php if(!is_string($document)&&$status!=='pending'):?><form method="post"><?=$csrf?><input type="hidden" name="action" value="finalize"><p>Setelah dikirim, Kasipem akan memeriksa rekap.</p><button class="button button-primary">Ajukan ke ASN Kasipem</button></form><?php endif;?>
  <?php endif;?>
  <?php if($status==='pending'&&($isKasipem||($actor['role']??null)==='jumantik_rw')):?>
- <form method="post"><?=$csrf?><button name="action" value="return">Kembalikan untuk revisi</button>
+ <form method="post"><?=$csrf?>
+ <?php if($isKasipem):?>
+ <fieldset><legend>Foto yang disetujui untuk Berita Jumantik</legend>
+ <?php foreach(ckjw_photo_candidates($db,$rw,$monday) as $photo):?>
+ <label style="display:inline-grid;gap:.35rem;padding:.5rem">
+ <img loading="lazy" width="150" src="<?=v3_h(v3_path($current.'?'.http_build_query(['rw'=>$rw,'tanggal'=>$date,'foto_pratinjau'=>$photo['photo_id']])))?>" alt="Dokumentasi RT <?=sprintf('%02d',$photo['rt'])?>">
+ <span><input type="checkbox" name="publish_photos[]" value="<?=v3_h($photo['photo_id'])?>"> Terbitkan foto RT <?=sprintf('%02d',$photo['rt'])?></span>
+ </label>
+ <?php endforeach;?>
+ </fieldset><?php endif;?>
+ <button name="action" value="return">Kembalikan untuk revisi</button>
  <?php if($isKasipem):?><button name="action" value="approve">Sahkan rekap</button><?php endif;?></form>
  <?php endif;?>
  </section>
