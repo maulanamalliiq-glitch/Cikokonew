@@ -28,6 +28,8 @@ header('X-Content-Type-Options: nosniff');
 $db=mobile_db();
 ckjw_schema($db);
 $actor=($admin||$monitor)?null:ckjw_assignment($db,$uid);
+$kasipem=ckjw_kasipem($db,ckjw_accounts());
+$isKasipem=$role==='asn' && $kasipem && (string)$kasipem['id']===$uid;
 $date=(string)($_GET['tanggal']??(new DateTimeImmutable('today',new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'));
 $action=(string)($_POST['action']??'');
 $error='';
@@ -39,6 +41,8 @@ try {
     $lock=$db->prepare('SELECT document FROM ckjw_periods WHERE rw=? AND monday=?');
     $lock->execute([$rw,$monday]);
     $document=$lock->fetchColumn();
+    $review=ckjw_review($db,$rw,$monday);
+    $status=is_string($document) && $review['status']==='draft'?'archive':$review['status'];
     $coordinator=ckjw_coordinator($db,$rw);
     $canRecap=$admin||$monitor||($actor['role']??'')==='jumantik_rw';
     $scope=$admin||$actor?ckjw_case_scope($admin,$actor):null;
@@ -63,9 +67,13 @@ try {
         echo $pdf; exit;
     }
     if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
-        if ($monitor) { if ($native) mobile_error('Akses hanya untuk pemantauan.',403); http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
+        if ($monitor && !($isKasipem && in_array($action,['approve','return'],true))) { if ($native) mobile_error('Akses hanya untuk pemantauan.',403); http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
         if (!$native && !v3_csrf_valid()) throw new DomainException('Sesi formulir berakhir. Muat ulang halaman.');
-        if ($action==='assign' && $admin) {
+        if ($action==='assign_kasipem' && $admin) {
+            $target=(string)($_POST['uid']??'');
+            if ((ckjw_accounts()[$target]['role']??null)!=='asn') throw new DomainException('Pilih akun ASN aktif.');
+            $db->prepare('INSERT INTO ckjw_kasipem(slot,uid) VALUES(1,?) ON DUPLICATE KEY UPDATE uid=VALUES(uid)')->execute([$target]);
+        } elseif ($action==='assign' && $admin) {
             $target=(string)($_POST['uid']??'');
             $account=ckjw_accounts()[$target]??null;
             if (!$account||!in_array($account['role'],['jumantik_rw','jumantik_rt'],true)||
@@ -77,11 +85,28 @@ try {
                 ckjw_set_assignment($db,$target,['rw'=>$newRw,'rt'=>$rt]);
                 $db->commit();
             } catch (Throwable $e) { $db->rollBack(); throw $e; }
-        } elseif ($actor && $action==='report' && $actor['role']==='jumantik_rt') {
-            $counts=ckjw_counts($_POST['counts']??null);
+        } elseif ($actor && $action==='inspection' && $actor['role']==='jumantik_rt') {
+            $building=mobile_text($_POST['building']??'',160);
+            if ($building==='') throw new DomainException('Isi kode atau alamat bangunan.');
+            $setting=ckjw_integer($_POST['setting_id']??null,0,count(CKJW_SETTINGS)-1);
+            $inspected=ckjw_integer($_POST['inspected']??null,0,1);
+            $positive=$inspected?ckjw_integer($_POST['positive']??null,0,1):0;
+            $key=hash('sha256',mb_strtolower(preg_replace('/\s+/u',' ',trim($building)),'UTF-8'),true);
             $db->beginTransaction();
             try {
-                if (ckjw_lock($db,$rw,$monday)!==null) throw new DomainException('Rekap minggu ini sudah ditandatangani.');
+                if (ckjw_lock($db,$rw,$monday)!==null || ckjw_review($db,$rw,$monday)['status']==='pending') {
+                    throw new DomainException('Rekap sedang diperiksa atau sudah dikunci.');
+                }
+                $existing=ckjw_inspections($db,$rw,$monday,$actor['rt']);
+                if (!$existing) {
+                    $q=$db->prepare('SELECT 1 FROM ckjw_reports WHERE rw=? AND monday=? AND rt=?');
+                    $q->execute([$rw,$monday,$actor['rt']]);
+                    if ($q->fetchColumn()) throw new DomainException('Minggu ini sudah memiliki laporan format lama. Gunakan format per bangunan mulai minggu berikutnya.');
+                }
+                $db->prepare('INSERT INTO ckjw_inspections(rw,monday,rt,building_key,building,setting_id,inspected,positive,inspected_on) VALUES(?,?,?,?,?,?,?,?,?)
+                    ON DUPLICATE KEY UPDATE building=VALUES(building),setting_id=VALUES(setting_id),inspected=VALUES(inspected),positive=VALUES(positive),inspected_on=VALUES(inspected_on)')
+                    ->execute([$rw,$monday,$actor['rt'],$key,$building,$setting,$inspected,$positive,$date]);
+                $counts=ckjw_inspection_totals(ckjw_inspections($db,$rw,$monday,$actor['rt']));
                 $db->prepare('INSERT INTO ckjw_reports(rw,monday,rt,uid,officer,counts) VALUES(?,?,?,?,?,?)
                     ON DUPLICATE KEY UPDATE uid=VALUES(uid),officer=VALUES(officer),counts=VALUES(counts)')
                     ->execute([$rw,$monday,$actor['rt'],$uid,$actor['name'],json_encode($counts,JSON_THROW_ON_ERROR)]);
@@ -95,7 +120,10 @@ try {
         } elseif ($actor && $action==='finalize' && $actor['role']==='jumantik_rw') {
             $db->beginTransaction();
             try {
-                if (ckjw_lock($db,$rw,$monday)!==null) throw new DomainException('Rekap minggu ini sudah ditandatangani.');
+                if (ckjw_lock($db,$rw,$monday)!==null || ckjw_review($db,$rw,$monday)['status']==='pending') {
+                    throw new DomainException('Rekap sedang diperiksa atau sudah dikunci.');
+                }
+                if (!$kasipem) throw new DomainException('Admin Utama perlu menunjuk ASN Kasipem.');
                 $q=$db->prepare('SELECT image FROM ckjw_signatures WHERE uid=?');
                 $q->execute([$uid]);
                 $signature=$q->fetchColumn();
@@ -108,11 +136,32 @@ try {
                 foreach($q->fetchAll(PDO::FETCH_ASSOC) as $place){
                     if(($accounts[$place['uid']]['role']??null)==='jumantik_rt')$required[]=(int)$place['rt'];
                 }
-                if (!$required || array_diff($required,array_column($received,'rt'))) {
+                $complete=array_filter($received,static fn($row)=>array_sum(array_column($row['counts'],0))>=CKJW_MIN_BUILDINGS);
+                if (!$required || array_diff($required,array_column($complete,'rt'))) {
                     throw new DomainException('Tunggu laporan mingguan dari seluruh RT yang ditetapkan di RW ini.');
                 }
-                $pdf=ckjw_pdf($received,$rw,$thursday,$actor['name'],$signature);
-                $db->prepare('UPDATE ckjw_periods SET document=? WHERE rw=? AND monday=?')->execute([$pdf,$rw,$monday]);
+                $db->prepare("INSERT INTO ckjw_reviews(rw,monday,status,coordinator,signature) VALUES(?,?,'pending',?,?)
+                    ON DUPLICATE KEY UPDATE status='pending',coordinator=VALUES(coordinator),signature=VALUES(signature)")
+                    ->execute([$rw,$monday,$actor['name'],$signature]);
+                $db->commit();
+            } catch (Throwable $e) { $db->rollBack(); throw $e; }
+        } elseif (($action==='approve' && $isKasipem) || ($action==='return' && ($isKasipem || ($actor['role']??null)==='jumantik_rw'))) {
+            $db->beginTransaction();
+            try {
+                $q=$db->query('SELECT uid FROM ckjw_kasipem WHERE slot=1 FOR UPDATE');
+                $designated=(string)$q->fetchColumn();
+                if ($isKasipem && $designated!==$uid) throw new DomainException('Penetapan Kasipem sudah berubah.');
+                if (ckjw_lock($db,$rw,$monday)!==null) throw new DomainException('Dokumen sudah dikunci.');
+                $currentReview=ckjw_review($db,$rw,$monday);
+                if ($currentReview['status']!=='pending') throw new DomainException('Belum ada rekap yang diajukan.');
+                if ($action==='approve') {
+                    $pdf=ckjw_pdf(ckjw_rows($db,$rw,$monday),$rw,$thursday,$currentReview['coordinator'],$currentReview['signature'],(string)$kasipem['name']);
+                    $db->prepare('UPDATE ckjw_periods SET document=? WHERE rw=? AND monday=?')->execute([$pdf,$rw,$monday]);
+                    $db->prepare("UPDATE ckjw_reviews SET status='verified',verifier=?,verified_at=UTC_TIMESTAMP() WHERE rw=? AND monday=?")
+                        ->execute([$kasipem['name'],$rw,$monday]);
+                } else {
+                    $db->prepare("UPDATE ckjw_reviews SET status='returned' WHERE rw=? AND monday=?")->execute([$rw,$monday]);
+                }
                 $db->commit();
             } catch (Throwable $e) { $db->rollBack(); throw $e; }
         } elseif ($actor && $action==='dbd') {
@@ -154,7 +203,10 @@ if ($native) {
     mobile_json([
         'ok'=>true,'rw'=>$rw,'rt'=>$actor['rt']??0,'monday'=>$monday,'sunday'=>$sunday,
         'locked'=>is_string($document),'coordinator'=>$coordinator['name']??null,
-        'settings'=>CKJW_SETTINGS,'can_recap'=>$canRecap,
+        'settings'=>CKJW_SETTINGS,'can_recap'=>$canRecap,'status'=>$status,
+        'can_verify'=>$isKasipem && $status==='pending',
+        'inspections'=>($actor['role']??null)==='jumantik_rt'?ckjw_inspections($db,$rw,$monday,$actor['rt']):[],
+
         'rows'=>$canRecap?$rows:array_values(array_filter($rows,static fn($r)=>$r['rt']===$actor['rt'])),
         'dbd_count'=>$canRecap?(int)$caseCount->fetchColumn():null,
     ]);
@@ -167,6 +219,12 @@ v3_page_start('Jumantik Mingguan');
  <?php v3_flash_html(); ?>
  <?php if($error!==''):?><p role="alert"><?=v3_h($error)?></p><?php endif; ?>
  <?php if($admin): ?>
+ <section class="workspace-card"><h2>ASN Kasipem seluruh RW</h2>
+ <form method="post"><?=$csrf?><input type="hidden" name="action" value="assign_kasipem">
+ <label>Pilih ASN aktif <select name="uid" required><option value="">Pilih akun</option>
+ <?php foreach(ckjw_accounts() as $id=>$account):if($account['role']!=='asn')continue;?>
+ <option value="<?=v3_h($id)?>" <?=($kasipem['id']??null)===$account['id']?'selected':''?>><?=v3_h($account['name'])?></option>
+ <?php endforeach;?></select></label><button>Tetapkan Kasipem</button></form></section>
  <section class="workspace-card"><h2>Penetapan akun</h2>
  <p>Pilih akun aktif yang sudah diberi peran Jumantik RT atau Kordinator JRW. Penetapan baru pada wilayah yang sama menggantikan petugas sebelumnya.</p>
  <form method="post"><?=$csrf?><input type="hidden" name="action" value="assign">
@@ -189,7 +247,7 @@ v3_page_start('Jumantik Mingguan');
  <label>Tanggal dalam minggu <input name="tanggal" type="date" value="<?=v3_h($date)?>" required></label>
  <?php if($admin||$monitor):?><label>RW <select name="rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>" <?=$rw===$i?'selected':''?>>RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label><?php endif;?>
  <button class="button">Tampilkan</button></form>
- <p><?=v3_h($monday)?> sampai <?=v3_h($sunday)?> · <?=is_string($document)?'Ditandatangani':'Belum ditandatangani'?></p>
+ <p><?=v3_h($monday)?> sampai <?=v3_h($sunday)?> · <?=v3_h(['draft'=>'Draf','pending'=>'Menunggu Kasipem','returned'=>'Dikembalikan untuk revisi','verified'=>'Terverifikasi Kasipem','archive'=>'Arsip ditandatangani'][$status])?></p>
  <?php if($canRecap):?>
  <p><a class="button" href="<?=v3_h(v3_path($current).'?'.http_build_query(['rw'=>$rw,'tanggal'=>$date,'pdf'=>1]))?>">Buka PDF rekap</a></p>
  <div class="civic-table-scroll"><table><thead><tr><th>RT</th><th>Nama Jumantik</th><th>Diperiksa</th><th>Jentik (+)</th><th>Jentik (-)</th><th>ABJ</th></tr></thead><tbody>
@@ -197,21 +255,27 @@ v3_page_start('Jumantik Mingguan');
  <tr><td><?=sprintf('%02d',$r['rt'])?></td><td><?=v3_h($r['officer'])?></td><td><?=$n?></td><td><?=$p?></td><td><?=$n-$p?></td><td><?=$n?number_format(100*($n-$p)/$n,2,',','').'%':'-'?></td></tr>
  <?php endforeach;?></tbody></table></div>
  <?php endif;?>
- <?php if(($actor['role']??'')==='jumantik_rt'&&!is_string($document)):
- $values=array_fill(0,7,[0,0]);
- foreach($rows as $r)if($r['rt']===$actor['rt'])$values=$r['counts'];?>
- <h3>Jumlah pemeriksaan RT</h3>
- <p>Masukkan total unik per tatanan. Jumlah tujuh tatanan minimal 50 bangunan per minggu.</p>
- <form method="post"><?=$csrf?><input type="hidden" name="action" value="report">
- <?php foreach(CKJW_SETTINGS as $i=>$name):?>
- <fieldset><legend><?=v3_h($name)?></legend>
- <label>Diperiksa <input name="counts[<?=$i?>][0]" type="number" min="0" max="99999" value="<?=(int)$values[$i][0]?>" required></label>
- <label>Jentik (+) <input name="counts[<?=$i?>][1]" type="number" min="0" max="99999" value="<?=(int)$values[$i][1]?>" required></label></fieldset>
- <?php endforeach;?><button class="button button-primary">Simpan laporan RT</button></form>
+ <?php if(($actor['role']??'')==='jumantik_rt'&&!is_string($document)&&$status!=='pending'):?>
+ <h3>Tatanan Diperiksa</h3>
+ <form method="post"><?=$csrf?><input type="hidden" name="action" value="inspection">
+ <label>Kode atau alamat bangunan <input name="building" maxlength="160" required></label>
+ <label>Tatanan <select name="setting_id">
+ <?php foreach(CKJW_SETTINGS as $i=>$name):?><option value="<?=$i?>"><?=v3_h($name)?></option><?php endforeach;?>
+ </select></label>
+ <label>Diperiksa <select name="inspected"><option value="1">Ya</option><option value="0">Tidak</option></select></label>
+ <label>Jentik (+) <select name="positive"><option value="0">Tidak</option><option value="1">Ya</option></select></label>
+ <button class="button button-primary">Simpan pemeriksaan</button></form>
+ <ul><?php foreach(ckjw_inspections($db,$rw,$monday,$actor['rt']) as $item):?>
+ <li><?=v3_h($item['building'])?> · <?=v3_h(CKJW_SETTINGS[(int)$item['setting_id']])?> · <?=!$item['inspected']?'Tidak diperiksa':($item['positive']?'Jentik positif':'Jentik negatif')?></li>
+ <?php endforeach;?></ul>
  <?php elseif(($actor['role']??'')==='jumantik_rw'):?>
  <form method="post" enctype="multipart/form-data"><?=$csrf?><input type="hidden" name="action" value="signature">
  <label>Tanda tangan Anda (JPG, maksimal 512 KB) <input name="signature" type="file" accept="image/jpeg" required></label><button class="button">Simpan tanda tangan</button></form>
- <?php if(!is_string($document)):?><form method="post"><?=$csrf?><input type="hidden" name="action" value="finalize"><p>Setelah ditandatangani, rekap minggu ini dikunci.</p><button class="button button-primary">Tandatangani dan kunci rekap</button></form><?php endif;?>
+ <?php if(!is_string($document)&&$status!=='pending'):?><form method="post"><?=$csrf?><input type="hidden" name="action" value="finalize"><p>Setelah dikirim, Kasipem akan memeriksa rekap.</p><button class="button button-primary">Ajukan ke ASN Kasipem</button></form><?php endif;?>
+ <?php endif;?>
+ <?php if($status==='pending'&&($isKasipem||($actor['role']??null)==='jumantik_rw')):?>
+ <form method="post"><?=$csrf?><button name="action" value="return">Kembalikan untuk revisi</button>
+ <?php if($isKasipem):?><button name="action" value="approve">Sahkan rekap</button><?php endif;?></form>
  <?php endif;?>
  </section>
  <?php endif;?>

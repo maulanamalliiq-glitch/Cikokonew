@@ -26,7 +26,10 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
   final _address = TextEditingController();
   final _age = TextEditingController();
   final _rt = TextEditingController();
-  final _counts = List.generate(7, (_) => List.generate(2, (_) => TextEditingController(text: '0')));
+  final _building = TextEditingController();
+  int _setting = 0;
+  bool _inspected = true;
+  bool _positive = false;
   late DateTime _date = DateTime.now();
   int _rw = 1;
   bool _busy = false;
@@ -58,15 +61,6 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
     final data = _decode(await http.get(url, headers: widget.api.authHeaders())
       .timeout(const Duration(seconds: 25)));
     if (token != widget.api.token) throw ApiError('Sesi berubah. Masuk kembali.');
-    if (mounted && url == _url() && !widget.cases && widget.role == 'jumantik_rt') {
-      final rows = data['rows'] as List? ?? [];
-      final counts = rows.isEmpty ? null : rows.first['counts'] as List?;
-      for (var i = 0; i < _counts.length; i++) {
-        for (var col = 0; col < 2; col++) {
-          _counts[i][col].text = counts == null ? '0' : '${counts[i][col]}';
-        }
-      }
-    }
     return data;
   }
 
@@ -88,6 +82,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       _decode(await (() async => http.Response.fromStream(await request.send()))()
         .timeout(const Duration(seconds: 35)));
       if (!mounted) return;
+      if (action == 'inspection') _building.clear();
       if (action == 'dbd') {
         _patient.clear(); _address.clear(); _age.clear(); _rt.clear(); _letter = null;
       }
@@ -146,7 +141,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
 
   @override
   void dispose() {
-    for (final controller in [_patient, _address, _age, _rt, ..._counts.expand((pair) => pair)]) {
+    for (final controller in [_patient, _address, _age, _rt, _building]) {
       controller.dispose();
     }
     super.dispose();
@@ -192,6 +187,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       final settings = data['settings'] as List;
       final rows = data['rows'] as List;
       final locked = data['locked'] == true;
+      final status = data['status'];
+      final waiting = status == 'pending';
       return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 72), children: [
         Text(widget.cases ? 'Laporan Kasus DBD' : 'Rekap Jumantik Mingguan',
           style: Theme.of(context).textTheme.titleLarge),
@@ -206,7 +203,10 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
           ),
           OutlinedButton.icon(onPressed: _busy ? null : _chooseDate,
             icon: const Icon(Icons.date_range), label: Text('${data['monday']} – ${data['sunday']}')),
-          if (locked) const ListTile(leading: Icon(Icons.lock_outline), title: Text('Rekap sudah ditandatangani')),
+          if (status == 'verified') const ListTile(leading: Icon(Icons.verified_outlined), title: Text('Terverifikasi Kasipem'))
+          else if (waiting) const ListTile(title: Text('Menunggu verifikasi ASN Kasipem'))
+          else if (status == 'returned') const ListTile(title: Text('Dikembalikan untuk revisi'))
+          else if (locked) const ListTile(title: Text('Arsip ditandatangani')),
           if (data['can_recap'] == true) ...[
             Text('${rows.length} RT mengirim laporan · ${data['dbd_count']} laporan DBD'),
             for (final r in rows) Card(child: ListTile(
@@ -215,39 +215,59 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
             )),
             OutlinedButton.icon(onPressed: _busy ? null : _pdf,
               icon: const Icon(Icons.picture_as_pdf), label: const Text('Buka PDF rekap')),
+            if (data['can_verify'] == true) FilledButton(
+              onPressed: _busy ? null : () => _submit('approve', {}),
+              child: const Text('Sahkan rekap sebagai Kasipem')),
+            if (waiting && (data['can_verify'] == true || widget.role == 'jumantik_rw'))
+              OutlinedButton(onPressed: _busy ? null : () => _submit('return', {}),
+                child: const Text('Kembalikan untuk revisi')),
             if (widget.role == 'jumantik_rw') ...[
               OutlinedButton(onPressed: _busy ? null : () => _pick(signature: true),
                 child: const Text('Unggah tanda tangan JPG')),
-              if (!locked) FilledButton(onPressed: _busy ? null : () async {
+              if (!locked && !waiting) FilledButton(onPressed: _busy ? null : () async {
                 final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-                  title: const Text('Tandatangani rekap?'),
-                  content: const Text('Rekap minggu ini akan dikunci setelah ditandatangani.'),
+                  title: const Text('Ajukan rekap ke Kasipem?'),
+                  content: const Text('Pemeriksaan terhenti sementara sampai Kasipem mengesahkan atau mengembalikan rekap.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
-                    FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Tandatangani')),
+                    FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Ajukan')),
                   ],
                 ));
                 if (confirm == true && mounted) await _submit('finalize', {});
-              }, child: const Text('Tandatangani dan kunci rekap')),
+              }, child: const Text('Ajukan ke ASN Kasipem')),
             ],
           ],
-          if (widget.role == 'jumantik_rt' && !locked) ...[
-            const Text('Isi total tujuh tatanan. Minimal 50 bangunan per minggu.'),
-            Form(key: _form, child: Column(children: [
-              for (var i = 0; i < settings.length; i++) ...[
-                ListTile(title: Text('${settings[i]}')),
-                Row(children: [
-                  Expanded(child: _field(_counts[i][0], 'Diperiksa', number: true)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _field(_counts[i][1], 'Jentik (+)', number: true)),
-                ]),
+          if (widget.role == 'jumantik_rt') ...[
+            for (final row in rows)
+              Text('${(row['counts'] as List).fold<int>(0, (n, p) => n + (p[0] as num).toInt())} diperiksa · target 50'),
+            if (!locked && !waiting) Form(key: _form, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Tatanan Diperiksa', style: Theme.of(context).textTheme.titleMedium),
+                _field(_building, 'Kode atau alamat bangunan'),
+                DropdownButtonFormField<int>(
+                  initialValue: _setting,
+                  decoration: const InputDecoration(labelText: 'Tatanan'),
+                  items: [for (var i = 0; i < settings.length; i++) DropdownMenuItem(value: i, child: Text('${settings[i]}'))],
+                  onChanged: _busy ? null : (value) => setState(() => _setting = value ?? 0),
+                ),
+                SwitchListTile(title: const Text('Diperiksa'), subtitle: Text(_inspected ? 'Ya' : 'Tidak'),
+                  value: _inspected, onChanged: _busy ? null : (value) => setState(() {
+                    _inspected = value;
+                    if (!value) _positive = false;
+                  })),
+                SwitchListTile(title: const Text('Jentik (+)'), subtitle: Text(_positive ? 'Ya' : 'Tidak'),
+                  value: _positive, onChanged: _busy || !_inspected ? null : (value) => setState(() => _positive = value)),
+                FilledButton(onPressed: _busy ? null : () {
+                  if (!_form.currentState!.validate()) return;
+                  _submit('inspection', {'building': _building.text, 'setting_id': '$_setting',
+                    'inspected': _inspected ? '1' : '0', 'positive': _positive ? '1' : '0'});
+                }, child: const Text('Simpan pemeriksaan')),
               ],
-              FilledButton(onPressed: _busy ? null : () {
-                if (!_form.currentState!.validate()) return;
-                _submit('report', {for (var i = 0; i < 7; i++)
-                  for (var j = 0; j < 2; j++) 'counts[$i][$j]':_counts[i][j].text});
-              }, child: const Text('Simpan laporan RT')),
-            ])),
+            )),
+            for (final item in data['inspections'] as List? ?? const [])
+              ListTile(title: Text('${item['building']}'),
+                subtitle: Text('${settings[(item['setting_id'] as num).toInt()]} · ${item['inspected'] == 0 ? 'Tidak diperiksa' : (item['positive'] == 1 ? 'Jentik positif' : 'Jentik negatif')}')),
           ],
         ],
         if (_busy) const LinearProgressIndicator(),

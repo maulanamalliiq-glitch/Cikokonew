@@ -9,6 +9,20 @@ function ckjw_can_monitor(string $role): bool {
 }
 
 function ckjw_schema(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS ckjw_kasipem (
+        slot TINYINT UNSIGNED PRIMARY KEY, uid VARCHAR(80) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS ckjw_reviews (
+        rw TINYINT UNSIGNED NOT NULL, monday DATE NOT NULL, status VARCHAR(16) NOT NULL,
+        coordinator VARCHAR(160), signature MEDIUMBLOB, verifier VARCHAR(160), verified_at DATETIME,
+        PRIMARY KEY(rw,monday)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS ckjw_inspections (
+        rw TINYINT UNSIGNED NOT NULL, monday DATE NOT NULL, rt TINYINT UNSIGNED NOT NULL,
+        building_key BINARY(32) NOT NULL, building VARCHAR(160) NOT NULL, inspected_on DATE NOT NULL,
+        setting_id TINYINT UNSIGNED NOT NULL, inspected TINYINT NOT NULL, positive TINYINT NOT NULL,
+        PRIMARY KEY(rw,monday,rt,building_key)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->exec("CREATE TABLE IF NOT EXISTS ckjw_assignments (
         uid VARCHAR(80) PRIMARY KEY, rw TINYINT UNSIGNED NOT NULL, rt TINYINT UNSIGNED NOT NULL,
         UNIQUE KEY coverage(rw,rt)
@@ -141,4 +155,33 @@ function ckjw_case_scope(bool $admin, ?array $actor): array {
     return $actor['role']==='jumantik_rw'
         ? ['rw=?',[$actor['rw']]]
         : ['uid=? AND rw=? AND rt=?',[$actor['uid'],$actor['rw'],$actor['rt']]];
+}
+
+function ckjw_kasipem(PDO $db, array $accounts): ?array {
+    $uid=$db->query('SELECT uid FROM ckjw_kasipem WHERE slot=1')->fetchColumn();
+    $account=$accounts[(string)$uid]??null;
+    return ($account['role']??null)==='asn' ? $account : null;
+}
+
+function ckjw_review(PDO $db, int $rw, string $monday): array {
+    $q=$db->prepare('SELECT * FROM ckjw_reviews WHERE rw=? AND monday=?');
+    $q->execute([$rw,$monday]);
+    return $q->fetch(PDO::FETCH_ASSOC)?:['status'=>'draft'];
+}
+
+function ckjw_inspections(PDO $db, int $rw, string $monday, int $rt): array {
+    $q=$db->prepare('SELECT building,setting_id,inspected,positive,inspected_on FROM ckjw_inspections WHERE rw=? AND monday=? AND rt=? ORDER BY setting_id,building');
+    $q->execute([$rw,$monday,$rt]);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function ckjw_inspection_totals(array $inspections): array {
+    $counts=array_fill(0,count(CKJW_SETTINGS),[0,0]);
+    foreach ($inspections as $item) {
+        if (!(int)$item['inspected']) continue;
+        $i=(int)$item['setting_id'];
+        $counts[$i][0]++;
+        $counts[$i][1]+=(int)$item['positive'];
+    }
+    return $counts;
 }

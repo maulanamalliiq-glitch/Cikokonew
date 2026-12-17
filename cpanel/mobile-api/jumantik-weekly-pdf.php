@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?string $signature): string {
+function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?string $signature, ?string $verifier=null): string {
     $objects=[1=>'',2=>'',3=>'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
         4=>'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
     $image='';
@@ -89,6 +89,10 @@ function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?
         $text('TPM : Tempat Pengolahan Makanan',24,493,8);
         $text('ABJ : (Jumlah Total Jentik (-) / Jumlah Total Diperiksa) x 100%',24,506,8);
         if ($number===count($pages)-1) {
+            if ($verifier!==null) {
+                $text('Terverifikasi ASN Kasipem',24,536,9,true);
+                $text(mb_strimwidth($verifier,0,65,'…'),24,550,9);
+            }
             $text(sprintf('Koordinator Jumantik RW%02d',$rw),658,482,9,true);
             if ($signature!==null) {
                 $scale=min(125/$w,56/$h);
