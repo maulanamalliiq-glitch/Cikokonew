@@ -90,7 +90,7 @@ function ckjw_pdf(array $rows, int $rw, DateTimeImmutable $date, string $name, ?
         $text('ABJ : (Jumlah Total Jentik (-) / Jumlah Total Diperiksa) x 100%',24,506,8);
         if ($number===count($pages)-1) {
             if ($verifier!==null) {
-                $text('Terverifikasi ASN Kasipem',24,536,9,true);
+                $text('Terverifikasi ASN Kasikesra',24,536,9,true);
                 $text(mb_strimwidth($verifier,0,65,'…'),24,550,9);
             }
             $text(sprintf('Koordinator Jumantik RW%02d',$rw),658,482,9,true);

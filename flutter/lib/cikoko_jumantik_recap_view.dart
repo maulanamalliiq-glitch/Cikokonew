@@ -101,7 +101,7 @@ class _CikokoJumantikRecapViewState extends State<CikokoJumantikRecapView> {
       }, icon: const Icon(Icons.file_download_outlined), tooltip: 'Unduh atau bagikan PDF'),
     ]),
     body: Column(children: [
-      if (_pdf == null) const Padding(padding: EdgeInsets.all(8), child: Text('Pratinjau · menunggu verifikasi Kasipem')),
+      if (_pdf == null) const Padding(padding: EdgeInsets.all(8), child: Text('Pratinjau · menunggu verifikasi Kasikesra')),
       Expanded(child: LayoutBuilder(builder: (context, constraints) => InteractiveViewer(
         transformationController: _transform, constrained: false, maxScale: 5,
         boundaryMargin: const EdgeInsets.all(24),

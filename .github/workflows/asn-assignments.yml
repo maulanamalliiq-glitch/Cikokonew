@@ -1,0 +1,33 @@
+name: Cikoko - Uji Penugasan ASN
+on:
+  push:
+    branches: [feat/penugasan-asn-bidang]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: fixture-root
+          MYSQL_DATABASE: cikoko_test
+          MYSQL_USER: cikoko
+          MYSQL_PASSWORD: cikoko
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql
+      - run: |
+          php -l cpanel/mobile-api/asn-assignment-core.php
+          php -l cpanel/mobile-api/asn-assignments.php
+          php -l cpanel/site-v3/pages/asn-assignments.php
+          php -l cpanel/site-v3/pages/jumantik-weekly.php
+          php -l cpanel/site-v3/router.php
+          php qa/asn_assignments.php

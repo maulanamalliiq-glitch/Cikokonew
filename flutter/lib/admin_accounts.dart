@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'role_catalog.dart';
@@ -264,6 +267,60 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     rtInput.dispose(); rwInput.dispose();
   }
 
+  Future<Map<String,dynamic>> _asnAssignment({Map<String,String>? body}) async {
+    final uri=Uri.parse(CikokoApi.root).resolve('asn-assignments.php');
+    final headers=widget.api.authHeaders();
+    final result=await (body==null ? http.get(uri,headers:headers)
+      : http.post(uri,headers:{...headers,'Content-Type':'application/json'},body:jsonEncode(body)))
+        .timeout(const Duration(seconds: 15));
+    final payload=jsonDecode(utf8.decode(result.bodyBytes)) as Map<String,dynamic>;
+    if (result.statusCode!=200 || payload['ok']!=true) {
+      throw ApiError('${payload['error'] ?? 'Gagal membuka penugasan ASN.'}');
+    }
+    return payload;
+  }
+
+  Future<void> editAsnProfile(Map<String,dynamic> account) async {
+    if(busy)return;
+    setState(()=>busy=true);
+    try {
+      final config=await _asnAssignment();
+      if(!mounted)return;
+      final profiles=Map<String,dynamic>.from(config['profiles'] as Map);
+      if(account['role']=='lurah') profiles.removeWhere((key,_)=>key!='lurah');
+      final id='${account['id']}';
+      final current=(config['items'] as List).cast<Map<String,dynamic>>()
+        .where((row)=>row['uid']==id).firstOrNull;
+      if(current==null) throw ApiError('Akun harus aktif untuk ditetapkan.');
+      var chosen=(current['profile']??'').toString();
+      final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+        title:Text('Penugasan ASN: ${account['name']}'),
+        content:DropdownButtonFormField<String>(
+          initialValue:profiles.containsKey(chosen)?chosen:'',isExpanded:true,
+          items:[
+            const DropdownMenuItem(value:'',child:Text('Belum ditetapkan')),
+            for(final entry in profiles.entries)
+              DropdownMenuItem(value:entry.key,child:Text('${entry.value}')),
+          ],
+          onChanged:(value)=>chosen=value??'',
+        ),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Batal')),
+          FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Simpan')),
+        ],
+      ));
+      if(confirmed!=true||!mounted)return;
+      await _asnAssignment(body:{'uid':id,'profile':chosen});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Penugasan ASN tersimpan.')));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text(cikokoFormalMessage(e))));
+    }finally{
+      if(mounted)setState(()=>busy=false);
+    }
+  }
+
   Future<void> resetPassword(Map<String,dynamic> account) async {
     final controller=TextEditingController();
     bool visible=false;
@@ -494,9 +551,12 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                   if(value=='status')changeStatus(account);
                   if(value=='delete')deleteAccount(account);
                   if(value=='area')editJumantikArea(account);
+                  if(value=='asn')editAsnProfile(account);
                 },
                 itemBuilder:(_)=>[
                   if(!widget.bendaharaOnly)const PopupMenuItem(value:'role',child:Text('Ubah Role')),
+                  if(!widget.bendaharaOnly&&account['active']==true&&['asn','lurah'].contains(account['role']))
+                    const PopupMenuItem(value:'asn',child:Text('Atur Jabatan dan Bidang ASN')),
                   if(account['role']!='warga')PopupMenuItem(value:'status',child:Text(account['active']==true?'Nonaktifkan Akun':'Aktifkan Akun')),
                   if(account['role']!='warga')const PopupMenuItem(value:'delete',child:Text('Hapus Permanen',style:TextStyle(color:Colors.red))),
                   if (account['role']=='jumantik_rt'||account['role']=='jumantik_rw')

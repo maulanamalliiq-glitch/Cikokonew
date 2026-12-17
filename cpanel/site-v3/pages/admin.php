@@ -296,6 +296,7 @@ $GLOBALS['v3_admin_workspace'] = true;
             <a class="<?=$section === 'ringkasan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin'))?>">Ringkasan</a>
             <a class="<?=$section === 'laporan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=laporan'))?>">▦ Seluruh Laporan & Form</a>
             <a class="<?=$section === 'akun' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=akun'))?>">Akun petugas</a>
+            <a href="<?=v3_h(v3_path('penugasan-asn'))?>">Penugasan ASN</a>
             <a class="<?=$section === 'akses' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=akses'))?>">⚙ Hak Akses Petugas</a>
             <a class="<?=$section === 'cuti' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=cuti'))?>">✓ Verifikasi Cuti</a>
             <a class="<?=$section === 'chat' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=chat'))?>" data-chat-nav>✉ Chat warga <span class="ck-admin-badge" id="ck-admin-chat-badge" hidden></span></a>

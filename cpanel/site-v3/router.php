@@ -37,6 +37,7 @@ if($path==='akun' && !isset($_GET['tab'])){
  require __DIR__.'/pages/portal-hub.php';exit;
 }
 if($path==='akun'||$path==='waris'){require __DIR__.'/pages/account.php';exit;}
+if($path==='penugasan-asn'){require __DIR__.'/pages/asn-assignments.php';exit;}
 if($path==='admin'){require __DIR__.'/pages/admin.php';exit;}
 if($path==='kabar'){require __DIR__.'/pages/kabar.php';exit;}
 if($path==='kos'){require __DIR__.'/pages/kos.php';exit;}

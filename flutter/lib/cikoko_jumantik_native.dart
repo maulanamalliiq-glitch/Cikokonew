@@ -300,8 +300,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
           ),
           if (!isRt) OutlinedButton.icon(onPressed: _busy ? null : _chooseDate,
             icon: const Icon(Icons.date_range), label: Text('${data['monday']} – ${data['sunday']}')),
-          if (status == 'verified') const ListTile(leading: Icon(Icons.verified_outlined), title: Text('Terverifikasi Kasipem'))
-          else if (waiting) const ListTile(title: Text('Menunggu verifikasi ASN Kasipem'))
+          if (status == 'verified') const ListTile(leading: Icon(Icons.verified_outlined), title: Text('Rekap terverifikasi'))
+          else if (waiting) const ListTile(title: Text('Menunggu verifikasi ASN Kasikesra'))
           else if (status == 'returned') const ListTile(title: Text('Dikembalikan untuk revisi'))
           else if (locked) const ListTile(title: Text('Arsip ditandatangani')),
           if (data['can_recap'] == true) ...[
@@ -314,7 +314,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
               icon: const Icon(Icons.picture_as_pdf), label: Text(status == 'verified' ? 'Buka PDF rekap' : 'Pratinjau rekap')),
             if (data['can_verify'] == true) FilledButton(
               onPressed: _busy ? null : () => _approve(data['photo_candidates'] as List? ?? const []),
-              child: const Text('Sahkan rekap sebagai Kasipem')),
+              child: const Text('Sahkan rekap sebagai Kasikesra')),
             if (waiting && (data['can_verify'] == true || widget.role == 'jumantik_rw'))
               OutlinedButton(onPressed: _busy ? null : () => _submit('return', {}),
                 child: const Text('Kembalikan untuk revisi')),
@@ -323,15 +323,15 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
                 child: const Text('Buat tanda tangan di layar')),
               if (!locked && !waiting) FilledButton(onPressed: _busy ? null : () async {
                 final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-                  title: const Text('Ajukan rekap ke Kasipem?'),
-                  content: const Text('Pemeriksaan terhenti sementara sampai Kasipem mengesahkan atau mengembalikan rekap.'),
+                  title: const Text('Ajukan rekap ke Kasikesra?'),
+                  content: const Text('Pemeriksaan terhenti sementara sampai Kasikesra mengesahkan atau mengembalikan rekap.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
                     FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Ajukan')),
                   ],
                 ));
                 if (confirm == true && mounted) await _submit('finalize', {});
-              }, child: const Text('Ajukan ke ASN Kasipem')),
+              }, child: const Text('Ajukan ke ASN Kasikesra')),
             ],
           ],
           if (isRt) ...[
@@ -375,7 +375,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
                   if (_inspectionPhoto != null)
                     TextButton(onPressed: _busy ? null : () => setState(() => _inspectionPhoto = null),
                       child: const Text('Hapus foto terpilih')),
-                  const Text('Pilih foto tanpa identitas warga. Kasipem memilih foto yang akan diterbitkan.'),
+                  const Text('Pilih foto tanpa identitas warga. Kasikesra memilih foto yang akan diterbitkan.'),
                   const SizedBox(height: 12),
                   FilledButton.icon(onPressed: _busy ? null : () {
                     if (!_form.currentState!.validate()) return;
