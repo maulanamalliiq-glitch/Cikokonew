@@ -289,6 +289,36 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
         }
         if($action==='civic_pdf'){
             $doc=cikoko_civic_item($db,$row);
+            if (in_array($row['kind'],['lpj_rt','lpj_rw'],true)) {
+                $duties=$row['kind']==='lpj_rt'?['rt','bendahara_rt']:['rw','bendahara_rw'];
+                $q=$db->prepare('SELECT user_id,duty,action FROM mobile_civic_approvals WHERE lpj_id=? ORDER BY id');
+                $q->execute([$id]);
+                $signers=[];
+                foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $approval) {
+                    if (in_array($approval['action'],['edit','return'],true)) {
+                        $signers=[];
+                    } elseif ($approval['action']==='approve' && in_array($approval['duty'],$duties,true)) {
+                        $signers[$approval['duty']]=(string)$approval['user_id'];
+                    }
+                }
+                $names=[];
+                foreach (db_read('portal_users') as $account) {
+                    if (!is_array($account)) continue;
+                    $accountId=(string)($account['id']??'');
+                    $name=trim((string)($account['name']??''));
+                    if ($accountId==='' || $name==='') continue;
+                    if (($signers[$duties[0]]??null)===$accountId) $names['chair']=$name;
+                    if (($signers[$duties[1]]??null)===$accountId) $names['treasurer']=$name;
+                }
+                require_once __DIR__.'/civic-lpj-document.php';
+                $pdf=cikoko_lpj_pdf($doc,$names);
+                header('Cache-Control: private, no-store');
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: inline; filename="Cikoko-LPJ-'.$id.'.pdf"');
+                header('Content-Length: '.strlen($pdf));
+                echo $pdf;
+                exit;
+            }
             $payload=$doc['payload'];
             $status=$doc['status']==='selesai'?'SELESAI / DIPERIKSA':'BELUM DISETUJUI / DRAF';
             $lines=[

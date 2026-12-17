@@ -1,0 +1,30 @@
+name: Cikoko - PDF LPJ RT RW
+on:
+  push:
+    branches: [feat/jumantik-mingguan-dbd]
+    paths:
+      - cpanel/mobile-api/civic_lpj.php
+      - cpanel/mobile-api/civic-lpj-document.php
+      - qa/civic_lpj_document.php
+      - .github/workflows/lpj-pdf.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+      - name: Uji PDF LPJ
+        run: |
+          php -l cpanel/mobile-api/civic_lpj.php
+          php -l cpanel/mobile-api/civic-lpj-document.php
+          mkdir -p dist
+          php qa/civic_lpj_document.php dist/Contoh-LPJ-RT-RW.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Contoh-LPJ-RT-RW
+          path: dist/Contoh-LPJ-RT-RW.pdf
