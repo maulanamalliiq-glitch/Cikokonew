@@ -1,4 +1,6 @@
 import 'package:cikoko/api.dart';
+import 'package:cikoko/cikoko_home_jumantik_status.dart';
+import 'package:cikoko/bank_sampah_annual_home_2618.dart';
 import 'package:cikoko/cikoko_home_sections.dart';
 import 'package:cikoko/cikoko_home_extra.dart';
 import 'package:cikoko/cikoko_v6_showcase.dart';
@@ -60,7 +62,7 @@ void main(){
   expect(find.text('Pelayanan perizinan'),findsNothing);
  });
 
- testWidgets('Home places Berita before Agenda, then Status Surat and activity after Inovasi',(tester)async{
+ testWidgets('Home starts with Berita, Agenda, Jumantik and Bank Sampah',(tester)async{
   await tester.pumpWidget(MaterialApp(home:Scaffold(body:V6Home(
    role:'warga',guest:false,modules:const <RoleFeature>[],api:HomeApiStub(),
    items:const [],letterCounts:const {'masuk':1,'proses':0,'selesai':29},
@@ -71,9 +73,7 @@ void main(){
    articleTap:(_){},reload:()async{},
   ))));
   await tester.pump();
-  expect(find.byKey(const Key('v6_home_letter_status')),findsOneWidget);
   expect(find.text('Laporan Terpadu'),findsNothing);
-  expect(find.text('Status Pelayanan Surat'),findsOneWidget);
   final children = tester.widget<ListView>(
     find.byKey(const Key('v6_home')),
   ).childrenDelegate as SliverChildListDelegate;
@@ -82,9 +82,12 @@ void main(){
   // reorder them without replacing the original interactive widgets.
   int positionOf<T extends Widget>() => homeSections.indexWhere((w) =>
     w is T || (w is Padding && w.child is T));
-  expect(positionOf<V6NewsCarousel>(), greaterThan(positionOf<V6Hero>()));
+  expect(positionOf<V6Hero>(), -1);
+  expect(positionOf<V6NewsCarousel>(), 0);
+  expect(positionOf<CikokoHomeJumantikStatus>(), 2);
+  expect(positionOf<BankSampahAnnualHome2618>(), 3);
   expect(positionOf<V6AnnouncementTicker>(), greaterThan(positionOf<V6NewsCarousel>()));
-  expect(positionOf<V6LetterStatusStrip>(), greaterThan(positionOf<V6AnnouncementTicker>()));
+  expect(positionOf<V6LetterStatusStrip>(), greaterThan(positionOf<BankSampahAnnualHome2618>()));
   expect(positionOf<V6IntegratedServiceGrid>(), greaterThan(positionOf<V6LetterStatusStrip>()));
   expect(positionOf<V6BoardingHousePreview>(), greaterThan(positionOf<V6IntegratedServiceGrid>()));
   expect(positionOf<V6InnovationPreview>(), greaterThan(positionOf<V6BoardingHousePreview>()));
