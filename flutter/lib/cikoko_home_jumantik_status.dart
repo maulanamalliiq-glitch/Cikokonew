@@ -126,7 +126,7 @@ class _CikokoHomeJumantikStatusState extends State<CikokoHomeJumantikStatus> {
               if (article['photo_url'] is String &&
                   (article['photo_url'] as String).startsWith('/mobile-api/jumantik-2605.php?action=photo&id='))
                 Image.network(Uri.parse(CikokoApi.root).resolve(article['photo_url'] as String).toString(),
-                  height: 142, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  height: 142, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const SizedBox.shrink()),
               ListTile(onTap: widget.onNews, title: const Text('Pemeriksaan Jumantik'),
                 subtitle: Text('RT ${article['rt']} / RW ${article['rw']} · ${article['tanggal']}')),
             ],
