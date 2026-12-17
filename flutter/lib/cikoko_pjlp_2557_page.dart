@@ -15,7 +15,8 @@ import 'cikoko_pjlp_sick_2624.dart';
 class CikokoPjlp2557Page extends StatefulWidget {
   final CikokoApi api;
   final String role;
-  const CikokoPjlp2557Page({super.key, required this.api, required this.role});
+  final bool fieldReviewer;
+  const CikokoPjlp2557Page({super.key, required this.api, required this.role, this.fieldReviewer = false});
 
   @override
   State<CikokoPjlp2557Page> createState() => _CikokoPjlp2557PageState();
@@ -612,7 +613,7 @@ class _CikokoPjlp2557PageState extends State<CikokoPjlp2557Page> {
                 '${approved ? 'Nilai disahkan' : 'Nilai sementara'} ${summary['monthly_score'] ?? '–'}'),
             )),
             Wrap(spacing: 8, children: [
-              if (isAdmin && monthClosed && !approved && summary['monthly_score'] != null)
+              if ((isAdmin || widget.fieldReviewer) && monthClosed && !approved && summary['monthly_score'] != null)
                 FilledButton(onPressed: approve, child: const Text('Sahkan rekap')),
               if (approved)
                 FilledButton.icon(onPressed: download, icon: const Icon(Icons.download),

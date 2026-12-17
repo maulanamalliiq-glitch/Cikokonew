@@ -1,5 +1,18 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/asn-assignment-core.php';
+
+function cikoko_asn_user_profile(array $user): ?string {
+    $role=(string)($user['user_role']??'');
+    if ($role==='lurah') return 'lurah';
+    if ($role!=='asn') return null;
+    static $profiles=[];
+    $uid=(string)($user['user_id']??'');
+    if ($uid==='') return null;
+    if (!array_key_exists($uid,$profiles)) $profiles[$uid]=cikoko_asn_assignment(mobile_db(),$uid);
+    return $profiles[$uid];
+}
+
 // Kebijakan akses otoritatif di server. UI mobile tidak boleh menjadi kontrol keamanan tunggal.
 function mobile_role_names():array {return [
  'admin'=>'Admin Utama','admin_kelurahan'=>'Admin Kelurahan','lurah'=>'Lurah','asn'=>'ASN / PNS','pppk'=>'PPPK','pjlp'=>'PJLP','ptsp'=>'PTSP','sosial'=>'Sosial / Kesejahteraan Rakyat','dukcapil'=>'Dukcapil','rt'=>'RT','rw'=>'RW','bendahara_rt'=>'Bendahara RT','bendahara_rw'=>'Bendahara RW','fkdm'=>'FKDM','lmk'=>'LMK','jumantik_rt'=>'Jumantik RT','jumantik_rw'=>'Jumantik RW','dasawisma'=>'Dasawisma','pkk'=>'PKK','posyandu'=>'Posyandu','ppsu'=>'PPSU','warga'=>'Warga'
@@ -35,6 +48,8 @@ function mobile_can(array $user,string $key):bool {
  if($role==='warga'&&!in_array($key,['report:jumantik','waris:create'],true))return false;
  if(!in_array($key,mobile_permission_keys(),true))return false;
  if($key==='role:manage')return false; // hak kelola role hanya untuk Admin Utama
+ $profile=cikoko_asn_user_profile($user);
+ if($profile!==null&&!cikoko_asn_capability($profile,$key))return false;
  try {
   $db=mobile_db();mobile_permission_schema($db);
   $s=$db->prepare('SELECT allowed FROM mobile_role_permissions WHERE role=? AND capability=?');$s->execute([$role,$key]);$v=$s->fetchColumn();

@@ -73,3 +73,27 @@ function cikoko_asn_holder(PDO $db,string $profile,bool $lock=false): ?array {
     $uid=(string)$q->fetchColumn();
     return cikoko_asn_accounts()[$uid]??null;
 }
+
+function cikoko_asn_team(string $profile): string {
+    return ['staf_ekbang'=>'kasiekbang','staf_pem'=>'kasipem','staf_kesra'=>'kasikesra'][$profile]??$profile;
+}
+
+function cikoko_asn_report_kinds(string $profile): array {
+    $all=['kegiatan','kerja_bakti','fkdm','lmk','jumantik','posyandu','pkk','ppsu'];
+    return match(cikoko_asn_team($profile)) {
+        'lurah','sekkel','kasiekbang'=>$all,
+        'kasipem'=>['kegiatan','kerja_bakti','fkdm','lmk'],
+        'kasikesra'=>['kegiatan','jumantik','fkdm','lmk','posyandu','pkk','ppsu'],
+        default=>[],
+    };
+}
+
+function cikoko_asn_capability(string $profile,string $capability): bool {
+    $team=cikoko_asn_team($profile);
+    return match ($capability) {
+        'reports:view','monitoring:view'=>true,
+        'waris:view','archive:view'=>in_array($team,['lurah','sekkel','kasipem'],true),
+        'waris:verify','reports:verify'=>$team==='kasipem',
+        default=>false,
+    };
+}

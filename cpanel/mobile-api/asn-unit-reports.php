@@ -8,15 +8,7 @@ $actor=mobile_auth();
 $db=mobile_db();
 $role=$actor['user_role'];
 $profile=$role==='lurah'?'lurah':($role==='asn'?cikoko_asn_assignment($db,(string)$actor['user_id']):null);
-$types=[
-    'lurah'=>['kegiatan','kerja_bakti','fkdm','lmk','jumantik','posyandu','pkk','ppsu'],
-    'sekkel'=>['kegiatan','kerja_bakti','fkdm','lmk','jumantik','posyandu','pkk','ppsu'],
-    'kasiekbang'=>['kegiatan','kerja_bakti','fkdm','lmk','jumantik','posyandu','pkk','ppsu'],
-    'kasipem'=>['kegiatan','kerja_bakti','fkdm','lmk'],
-    'kasikesra'=>['kegiatan','jumantik','fkdm','lmk','posyandu','pkk','ppsu'],
-];
-$team=['staf_ekbang'=>'kasiekbang','staf_pem'=>'kasipem','staf_kesra'=>'kasikesra'];
-$allowed=$types[$team[$profile??'']??($profile??'')]??[];
+$allowed=cikoko_asn_report_kinds($profile??'');
 if (!$allowed) mobile_error('Admin Utama belum menetapkan bidang pemantauan.',403);
 $kind=$_GET['jenis']??'';
 if (!is_string($kind)||($kind!==''&&!in_array($kind,$allowed,true))) mobile_error('Jenis laporan berada di luar bidang akun Anda.',403);

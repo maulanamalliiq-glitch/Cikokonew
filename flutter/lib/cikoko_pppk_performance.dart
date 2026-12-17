@@ -29,13 +29,14 @@ List<String> pppkIndicatorsForJob(String? job)=>
 class CikokoPppkPerformancePage extends StatefulWidget {
  final CikokoApi api;
  final String role;
- const CikokoPppkPerformancePage({super.key,required this.api,required this.role});
+ final bool fieldReviewer;
+ const CikokoPppkPerformancePage({super.key,required this.api,required this.role,this.fieldReviewer=false});
  @override State<CikokoPppkPerformancePage> createState()=>_PppkState();
 }
 class _PppkState extends State<CikokoPppkPerformancePage> {
 
  bool busy=false;List<dynamic> reports=[];
- bool get admin=>widget.role=='admin'||widget.role=='admin_kelurahan';
+ bool get admin=>widget.fieldReviewer||widget.role=='admin'||widget.role=='admin_kelurahan';
  String get currentMonth{final d=DateTime.now();return '${d.year}-${d.month.toString().padLeft(2,'0')}';}
  @override void initState(){super.initState();refresh();}
  void notify(Object e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(cikokoFormalMessage(e))));}

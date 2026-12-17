@@ -47,6 +47,10 @@ function pppk_access(array $r,array $actor,bool $admin):void {
 }
 function pppk_dispatch(string $action,string $method):void {
  $actor=mobile_auth();$role=(string)$actor['user_role'];$admin=in_array($role,['admin','admin_kelurahan'],true);
+ if($role==='asn'){
+  require_once __DIR__.'/asn-assignment-core.php';
+  $admin=cikoko_asn_team(cikoko_asn_assignment(mobile_db(),(string)$actor['user_id'])??'')==='kasiekbang';
+ }
  if(!$admin&&$role!=='pppk')mobile_error('Hanya akun PPPK dan Admin',403);
  $db=mobile_db();pppk_schema($db);$uid=(string)$actor['user_id'];
  if($action==='pppk_list'&&$method==='GET'){

@@ -721,12 +721,23 @@ if($action==='history'){
  usort($rows,fn($a,$b)=>strcmp($b['created_at'],$a['created_at']));mobile_json(['ok'=>true,'items'=>array_slice($rows,0,100)]);
 }
 if($action==='admin_reports'){
- mobile_need($u,'reports:view');$rows=$db->query('SELECT id,kind AS title,user_name AS name,"report" AS kind,status,created_at FROM mobile_reports ORDER BY id DESC LIMIT 100')->fetchAll();
- try{$rows=array_merge($rows,$db->query('SELECT id,reference_no AS reference,applicant_name AS name,"waris" AS kind,status,created_at FROM aw_applications ORDER BY id DESC LIMIT 100')->fetchAll());}catch(Throwable $e){}
+ mobile_need($u,'reports:view');
+ $profile=cikoko_asn_user_profile($u);
+ $sql='SELECT id,kind AS title,user_name AS name,"report" AS kind,status,created_at FROM mobile_reports';
+ if($profile!==null){
+  $kinds=cikoko_asn_report_kinds($profile);
+  $filtered=$db->prepare($sql.' WHERE kind IN ('.implode(',',array_fill(0,count($kinds),'?')).') ORDER BY id DESC LIMIT 100');
+  $filtered->execute($kinds);$rows=$filtered->fetchAll();
+ }else $rows=$db->query($sql.' ORDER BY id DESC LIMIT 100')->fetchAll();
+ if($profile===null || cikoko_asn_capability($profile,'waris:view')){
+  try{$rows=array_merge($rows,$db->query('SELECT id,reference_no AS reference,applicant_name AS name,"waris" AS kind,status,created_at FROM aw_applications ORDER BY id DESC LIMIT 100')->fetchAll());}catch(Throwable $e){}
+ }
  mobile_json(['ok'=>true,'items'=>$rows]);
 }
 if($action==='status'&&$method==='POST'){
  mobile_need($u,'reports:verify');$b=mobile_body();$status=mobile_text($b['status']??'',20);$kind=mobile_text($b['kind']??'',20);$id=(int)($b['id']??0);if(!$id||!in_array($status,['masuk','proses','revisi','selesai','ditolak'],true))mobile_error('Status salah',422);
+ $profile=cikoko_asn_user_profile($u);
+ if($profile!==null && $kind!=='waris')mobile_error('Gunakan tindakan verifikasi pada modul bidang terkait.',403);
  if($kind==='waris'){
   mobile_need($u,'waris:verify');
   $st=$db->prepare('SELECT account_id,status FROM aw_applications WHERE id=?');$st->execute([$id]);$row=$st->fetch();if(!$row)mobile_error('Permohonan tidak ditemukan',404);

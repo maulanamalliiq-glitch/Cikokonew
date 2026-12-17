@@ -126,6 +126,13 @@ function cikoko_pjlp_2557_dispatch(string $action, string $method): void {
     $role = (string)$actor['user_role'];
     $uid = (string)$actor['user_id'];
     $admin = $role === 'admin';
+    $ekbangReviewer=false;
+    if ($role==='asn') {
+        require_once __DIR__.'/asn-assignment-core.php';
+        $profile=cikoko_asn_assignment(mobile_db(),$uid);
+        $ekbangReviewer=$profile!==null && cikoko_asn_team($profile)==='kasiekbang';
+        if ($profile!==null && !$ekbangReviewer) mobile_error('Akses kinerja PJLP untuk bidang Ekbang.',403);
+    }
     if (!$admin && !in_array($role, ['pjlp','asn'], true)) {
         mobile_error('Akses modul PJLP ditolak.', 403);
     }
@@ -134,7 +141,7 @@ function cikoko_pjlp_2557_dispatch(string $action, string $method): void {
     if ($method !== ($read ? 'GET' : 'POST')) {
         mobile_error('Metode tidak diizinkan.', 405);
     }
-    if ($multipart ? $role !== 'pjlp' : (!$read && !$admin && !($action === 'pjlp_daily_report_open' && $role === 'pjlp'))) {
+    if ($multipart ? $role !== 'pjlp' : (!$read && !$admin && !($ekbangReviewer && !$multipart && $action === 'pjlp_month_approve') && !($action === 'pjlp_daily_report_open' && $role === 'pjlp'))) {
         mobile_error('Akun tidak berwenang untuk tindakan ini.', 403);
     }
     $db = mobile_db();
@@ -274,7 +281,7 @@ function cikoko_pjlp_2557_dispatch(string $action, string $method): void {
         if (!$approved) mobile_error('Rekap belum disahkan Admin Utama.',409);
         require_once __DIR__.'/pdf_native.php';
         $lines = ['Rekap Bulanan PJLP', 'Kelurahan Cikoko | Periode '.$month, pj57_pdf_line($data),
-            'Unit '.$data['unit'], 'Disahkan Admin Utama '.$approved['approved_by'].' pada '.$approved['approved_at'].' WIB', '',
+            'Unit '.$data['unit'], 'Disahkan oleh '.$approved['approved_by'].' pada '.$approved['approved_at'].' WIB', '',
             'Riwayat Absensi'];
         foreach ($data['attendance'] as $event) {
             $lines[] = $event['created_at'].' WIB - '.($event['status'] === 'checkin' ? 'Masuk' : 'Pulang');

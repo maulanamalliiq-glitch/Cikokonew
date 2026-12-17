@@ -278,6 +278,7 @@ class _HomeState extends State<HomePage> {
   String get role => api.token==null?'guest':'${api.profile?['role']??'warga'}';
   String? asnProfile;
   String? asnLabel;
+  bool get ekbangReviewer=>const {'kasiekbang','staf_ekbang'}.contains(asnProfile);
   String get roleLabel=>asnLabel??publicRoleLabel;
   String get publicRoleLabel=>role=='guest'?'Portal Publik':(roleNames[role]??role.toUpperCase());
   bool get isStaff=>role!='warga'&&role!='guest';
@@ -623,14 +624,14 @@ class _HomeState extends State<HomePage> {
         ?CikokoPppkLeaveApprovalPage(api:api,role:role)
         :const Center(child:Text('Hanya pejabat berwenang.'));
     case 'Absensi dan Kinerja PJLP':
-      return CikokoPjlp2557Page(api: api, role: role);
+      return CikokoPjlp2557Page(api:api,role:role,fieldReviewer:ekbangReviewer);
     case 'Bank Sampah Cikoko':
       return CikokoBankSampahApi2610.supportedRoles.contains(role)
         ?BankSampahPage2610(api:api)
         :const Center(child:Text('Akun ini tidak memiliki akses ke Bank Sampah.'));
     case 'Kinerja PPPK':
-      return role=='pppk' || role=='admin' || role=='admin_kelurahan'
-        ? CikokoPppkPerformancePage(api:api,role:role)
+      return role=='pppk' || role=='admin' || role=='admin_kelurahan' || ekbangReviewer
+        ? CikokoPppkPerformancePage(api:api,role:role,fieldReviewer:ekbangReviewer)
         : const Center(child:Text('Modul khusus PPPK dan Admin.'));
     case 'Cuti PPSU':
     case 'Kelola Cuti PPSU':
