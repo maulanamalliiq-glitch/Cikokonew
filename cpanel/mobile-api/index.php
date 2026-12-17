@@ -528,7 +528,10 @@ if($action==='device'&&$method==='POST'){
 }
 if($action==='permissions'){
  $grants=[];foreach(mobile_permission_keys() as $key) $grants[$key]=mobile_can($u,$key);
- mobile_json(['ok'=>true,'role'=>$u['user_role'],'role_label'=>mobile_role_names()[$u['user_role']]??$u['user_role'],'capabilities'=>$grants]);
+ require_once __DIR__.'/asn-assignment-core.php';
+ $profile=$u['user_role']==='lurah'?'lurah':($u['user_role']==='asn'?cikoko_asn_assignment($db,(string)$uid):null);
+ mobile_json(['ok'=>true,'role'=>$u['user_role'],'role_label'=>mobile_role_names()[$u['user_role']]??$u['user_role'],'capabilities'=>$grants,
+   'asn_profile'=>$profile,'asn_label'=>cikoko_asn_profiles()[$profile??'']??null]);
 }
 if($action==='role_permissions'){
  mobile_need($u,'role:manage');mobile_permission_schema($db);

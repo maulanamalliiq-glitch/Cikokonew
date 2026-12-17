@@ -154,3 +154,20 @@ List<RoleFeature> modulesForRole(String role, Map<String,bool> caps) {
     (feature.route!='Jumantik Mandiri' || (role!='admin'&&role!='admin_kelurahan')))
   .toList();
 }
+
+const _asnReportDashboard = RoleFeature('Laporan Bidang','Ringkasan laporan sesuai bidang','Laporan Bidang ASN');
+const _asnProfileModules = <String,List<String>>{
+ 'lurah':['lpj_recap','lpj_rt','lpj_rw','lpj_lmk','jumantik_monitor','news','announcements'],
+ 'sekkel':['lpj_recap','lpj_rt','lpj_rw','lpj_lmk','jumantik_monitor','news','announcements'],
+ 'kasiekbang':['pjlp_2557','performance_pppk','news','announcements'],
+ 'kasipem':['lpj_recap','lpj_rt','lpj_rw','lpj_lmk','surat_wilayah','verify_waris','archive_list','news','announcements'],
+ 'kasikesra':['jumantik_monitor','jumantik_mandiri_news','jumantik_news','news','announcements'],
+};
+List<RoleFeature> asnModules(String profile,Map<String,bool> caps) {
+ final team=const {'staf_ekbang':'kasiekbang','staf_pem':'kasipem','staf_kesra':'kasikesra'}[profile]??profile;
+ return [_asnReportDashboard,
+  for(final key in _asnProfileModules[team]??const <String>[])
+   if(roleFeatures[key] case final RoleFeature item)
+    if(item.capability==null||caps[item.capability]==true)item,
+ ];
+}

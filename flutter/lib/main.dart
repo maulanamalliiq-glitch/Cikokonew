@@ -31,6 +31,7 @@ import 'integrated_services.dart';
 import 'service_requirements.dart';
 import 'cikoko_jumantik_2605.dart';
 import 'cikoko_jumantik_native.dart';
+import 'cikoko_asn_reports.dart';
 import 'cikoko_weekly_jumantik_news.dart';
 import 'app_update_2606.dart';
 import 'jumantik_review_2606.dart';
@@ -275,10 +276,17 @@ class _HomeState extends State<HomePage> {
   Timer? timer;
   PushService? push;
   String get role => api.token==null?'guest':'${api.profile?['role']??'warga'}';
-  String get roleLabel=>role=='guest'?'Portal Publik':(roleNames[role]??role.toUpperCase());
+  String? asnProfile;
+  String? asnLabel;
+  String get roleLabel=>asnLabel??publicRoleLabel;
+  String get publicRoleLabel=>role=='guest'?'Portal Publik':(roleNames[role]??role.toUpperCase());
   bool get isStaff=>role!='warga'&&role!='guest';
   bool get isAdmin=>capabilities['reports:view']==true;
-  List<RoleFeature> get modules=>role=='guest'?[roleFeatures['activity_public']!,roleFeatures['services']!,roleFeatures['waris']!,roleFeatures['waris_requirements']!,roleFeatures['jumantik']!,roleFeatures['jumantik_mandiri_news']!,roleFeatures['news']!,roleFeatures['announcements']!,roleFeatures['gallery']!]:modulesForRole(role,capabilities);
+  List<RoleFeature> get modules {
+    final assigned=asnProfile;
+    if(assigned!=null) return asnModules(assigned,capabilities);
+    return role=='guest'?[roleFeatures['activity_public']!,roleFeatures['services']!,roleFeatures['waris']!,roleFeatures['waris_requirements']!,roleFeatures['jumantik']!,roleFeatures['jumantik_mandiri_news']!,roleFeatures['news']!,roleFeatures['announcements']!,roleFeatures['gallery']!]:modulesForRole(role,capabilities);
+  }
   @override void initState(){super.initState();load();if(api.token!=null){push=PushService(api);push!.start((){ refresh(); refreshPublishedContent(); },onLocalOpen:(id){
       Map<String,dynamic>? entry;
       for(final candidate in events){
@@ -315,6 +323,8 @@ class _HomeState extends State<HomePage> {
         final raw=Map<String,dynamic>.from(latest['capabilities'] as Map);
         if(mounted)setState((){
           capabilities=raw.map((key,value)=>MapEntry(key,value==true));
+          asnProfile=latest['asn_profile'] as String?;
+          asnLabel=latest['asn_label'] as String?;
           permissionsOk=true;
           if(capabilities['chat:reply']!=true &&
              (section=='Pesan Masuk'||section=='Percakapan Chat')){
@@ -416,7 +426,9 @@ class _HomeState extends State<HomePage> {
       if(api.token==null){if(mounted)setState(()=>permissionsOk=true);}else{
       final permissionResult=await api.call('permissions');
       final raw=Map<String,dynamic>.from(permissionResult['capabilities'] as Map);
-      if(mounted)setState((){capabilities=raw.map((key,value)=>MapEntry(key,value==true));permissionsOk=true;});}
+      if(mounted)setState((){capabilities=raw.map((key,value)=>MapEntry(key,value==true));
+        asnProfile=permissionResult['asn_profile'] as String?;
+        asnLabel=permissionResult['asn_label'] as String?;permissionsOk=true;});}
     } catch(e){if(mounted){setState(()=>permissionsOk=false);notify(context,'Hak akses belum tersambung: $e',error:true);}}
     try {
       await refresh();
@@ -672,6 +684,7 @@ class _HomeState extends State<HomePage> {
       return Jumantik2605Api.isStaff(role)
         ?CikokoJumantikNative(api:api,role:role)
         :const Center(child:Text('Form khusus akun Jumantik RT/RW.'));
+    case 'Laporan Bidang ASN':return CikokoAsnReports(api:api);
     case 'Monitoring Wilayah':
       return const {'jumantik_rw','lurah','asn','pejabat','admin'}.contains(role)
         ?CikokoJumantikNative(api:api,role:role):featureUnavailable(section);

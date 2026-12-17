@@ -31,3 +31,14 @@ jobs:
           php -l cpanel/site-v3/pages/jumantik-weekly.php
           php -l cpanel/site-v3/router.php
           php qa/asn_assignments.php
+          php -l cpanel/mobile-api/asn-unit-reports.php
+          php -l cpanel/mobile-api/index.php
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Periksa tipe dan uji Flutter
+        working-directory: flutter
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
