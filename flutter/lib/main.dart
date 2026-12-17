@@ -662,13 +662,13 @@ class _HomeState extends State<HomePage> {
     case 'Wilayah Ketua RT/RW':return RtRwOfficerManager(api:api);
     case 'Laporan Jumantik':
       return Jumantik2605Api.isStaff(role)
-        ?(role=='jumantik_rw'?CikokoJumantikNative(api:api,role:role):JumantikRtRw2605(api:api))
+        ?CikokoJumantikNative(api:api,role:role)
         :(!guest && CikokoJumantikMandiri2607.eligible(role)
           ?JumantikMandiriWarga2607(api:api)
           :const Center(child:Text('Silakan masuk untuk Jumantik Mandiri.')));
     case 'Laporan Jumantik RT/RW':
       return Jumantik2605Api.isStaff(role)
-        ?(role=='jumantik_rw'?CikokoJumantikNative(api:api,role:role):JumantikRtRw2605(api:api))
+        ?CikokoJumantikNative(api:api,role:role)
         :const Center(child:Text('Form khusus akun Jumantik RT/RW.'));
     case 'Monitoring Wilayah':
       return const {'jumantik_rw','lurah','asn','pejabat','admin'}.contains(role)
