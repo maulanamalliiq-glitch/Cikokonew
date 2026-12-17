@@ -76,7 +76,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
         ..headers.addAll(widget.api.authHeaders())
         ..fields.addAll({'action': action, ...fields});
       if (file != null) {
-        if (await file.length() > (upload == 'signature' ? 512 : 2048) * 1024) {
+        if (await file.length() > 2 * 1024 * 1024) {
           throw ApiError('Ukuran foto melebihi batas.');
         }
         request.files.add(http.MultipartFile.fromBytes(upload, await file.readAsBytes(), filename: file.name));
@@ -92,7 +92,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       if (action == 'dbd') {
         _patient.clear(); _address.clear(); _age.clear(); _rt.clear(); _letter = null;
       }
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Perubahan tersimpan.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        action == 'signature' ? 'Tanda tangan berhasil disimpan.' : 'Perubahan tersimpan.')));
       _reload();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
@@ -129,8 +130,12 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
     final bytes = await Navigator.of(context).push<Uint8List>(MaterialPageRoute(
       builder: (_) => const CikokoJumantikSignature()));
     if (!mounted || bytes == null) return;
-    await _submit('signature', {}, file: XFile.fromData(bytes, name: 'tanda-tangan.jpg',
-      mimeType: 'image/jpeg'), upload: 'signature');
+    if (bytes.length > 512 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tanda tangan melebihi batas 512 KB.')));
+      return;
+    }
+    await _submit('signature', {'signature_drawn': base64Encode(bytes)});
   }
 
   Future<void> _pick({bool inspection = false}) async {
