@@ -523,6 +523,7 @@ class _HomeState extends State<HomePage> {
     return Theme(data:cikokoUnifiedTheme(colors),child:PopScope(canPop:false,onPopInvokedWithResult:(didPop,result){if(!didPop)confirmExit();},child:Scaffold(
     appBar:AppBar(
       backgroundColor:colors.end,foregroundColor:Colors.white,
+      iconTheme:const IconThemeData(color:Colors.white),
       toolbarHeight:56 + (MediaQuery.textScalerOf(c).scale(28) - 28)
           .clamp(0.0, double.infinity).toDouble(),
       titleSpacing:0,elevation:0,
