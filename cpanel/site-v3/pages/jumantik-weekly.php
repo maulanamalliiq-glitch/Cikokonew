@@ -60,8 +60,12 @@ try {
         echo $bytes; exit;
     }
     if (isset($_GET['pdf'])) {
-        if (!$canRecap) { http_response_code(403); exit; }
-        $pdf=is_string($document)?$document:ckjw_pdf($rows,$rw,$thursday,$coordinator['name']??'Belum ditetapkan',null);
+        if (!$canRecap || $status!=='verified' || !is_string($document)) {
+            if ($native) mobile_error('PDF tersedia setelah diverifikasi Kasipem.',403);
+            http_response_code(403);
+            exit('PDF tersedia setelah diverifikasi Kasipem.');
+        }
+        $pdf=$document;
         header('Content-Type: application/pdf');
         header(sprintf('Content-Disposition: inline; filename="Jumantik-RW%02d-%s.pdf"',$rw,$monday));
         echo $pdf; exit;
@@ -113,8 +117,15 @@ try {
                 $db->commit();
             } catch (Throwable $e) { $db->rollBack(); throw $e; }
         } elseif ($actor && $action==='signature' && $actor['role']==='jumantik_rw') {
-            $signature=ckjw_image($_FILES['signature']??[],512*1024);
-            if (getimagesizefromstring($signature)[2]!==IMAGETYPE_JPEG) throw new DomainException('Unggah tanda tangan dalam format JPG.');
+            if (isset($_POST['signature_drawn'])) {
+                $encoded=(string)$_POST['signature_drawn'];
+                $signature=strlen($encoded)<=699052 ? base64_decode($encoded,true) : false;
+                if (!is_string($signature) || strlen($signature)>512*1024) throw new DomainException('Ukuran tanda tangan melebihi batas.');
+            } else {
+                $signature=ckjw_image($_FILES['signature']??[],512*1024);
+            }
+            $info=@getimagesizefromstring($signature);
+            if (($info[2]??null)!==IMAGETYPE_JPEG || ($info[0]??0)>2048 || ($info[1]??0)>2048) throw new DomainException('Unggah tanda tangan dalam format JPG.');
             $db->prepare('INSERT INTO ckjw_signatures(uid,image) VALUES(?,?) ON DUPLICATE KEY UPDATE image=VALUES(image)')
                 ->execute([$uid,$signature]);
         } elseif ($actor && $action==='finalize' && $actor['role']==='jumantik_rw') {
@@ -248,12 +259,34 @@ v3_page_start('Jumantik Mingguan');
  <?php if($admin||$monitor):?><label>RW <select name="rw"><?php for($i=1;$i<=5;$i++):?><option value="<?=$i?>" <?=$rw===$i?'selected':''?>>RW <?=sprintf('%02d',$i)?></option><?php endfor;?></select></label><?php endif;?>
  <button class="button">Tampilkan</button></form>
  <p><?=v3_h($monday)?> sampai <?=v3_h($sunday)?> · <?=v3_h(['draft'=>'Draf','pending'=>'Menunggu Kasipem','returned'=>'Dikembalikan untuk revisi','verified'=>'Terverifikasi Kasipem','archive'=>'Arsip ditandatangani'][$status])?></p>
- <?php if($canRecap):?>
- <p><a class="button" href="<?=v3_h(v3_path($current).'?'.http_build_query(['rw'=>$rw,'tanggal'=>$date,'pdf'=>1]))?>">Buka PDF rekap</a></p>
- <div class="civic-table-scroll"><table><thead><tr><th>RT</th><th>Nama Jumantik</th><th>Diperiksa</th><th>Jentik (+)</th><th>Jentik (-)</th><th>ABJ</th></tr></thead><tbody>
- <?php foreach($rows as $r):$n=array_sum(array_column($r['counts'],0));$p=array_sum(array_column($r['counts'],1));?>
- <tr><td><?=sprintf('%02d',$r['rt'])?></td><td><?=v3_h($r['officer'])?></td><td><?=$n?></td><td><?=$p?></td><td><?=$n-$p?></td><td><?=$n?number_format(100*($n-$p)/$n,2,',','').'%':'-'?></td></tr>
- <?php endforeach;?></tbody></table></div>
+ <?php if($canRecap || ($actor['role']??'')==='jumantik_rt'):
+ $shown=$canRecap?$rows:array_values(array_filter($rows,static fn($row)=>$row['rt']===$actor['rt']));
+ $totals=array_fill(0,7,[0,0]);
+ ?>
+ <?php if($canRecap&&$status==='verified'):?>
+ <p><a class="button" download href="<?=v3_h(v3_path($current.'?'.http_build_query(['rw'=>$rw,'tanggal'=>$date,'pdf'=>1])))?>">Unduh PDF terverifikasi</a></p>
+ <?php endif;?>
+ <p><button type="button" id="ckjw-zoom-out" aria-label="Perkecil rekap">−</button>
+ <button type="button" id="ckjw-zoom-in" aria-label="Perbesar rekap">+</button></p>
+ <div class="civic-table-scroll" style="overflow:auto;max-height:70vh">
+ <table id="ckjw-preview-table" style="min-width:1100px"><caption>Rekapitulasi Kegiatan Pemantauan Jentik di 7 Tatanan</caption>
+ <thead><tr><th rowspan="2">RT</th><th rowspan="2">Nama Jumantik</th>
+ <?php foreach(CKJW_SETTINGS as $name):?><th colspan="2"><?=v3_h($name)?></th><?php endforeach;?>
+ <th rowspan="2">Total diperiksa</th><th rowspan="2">Total Jentik (+)</th><th rowspan="2">Total Jentik (−)</th><th rowspan="2">ABJ</th></tr>
+ <tr><?php foreach(CKJW_SETTINGS as $_):?><th>Diperiksa</th><th>Jentik (+)</th><?php endforeach;?></tr></thead><tbody>
+ <?php foreach($shown as $r):$n=array_sum(array_column($r['counts'],0));$p=array_sum(array_column($r['counts'],1));?>
+ <tr><td><?=sprintf('%02d',$r['rt'])?></td><td><?=v3_h($r['officer'])?></td>
+ <?php foreach($r['counts'] as $i=>[$checked,$positive]):$totals[$i][0]+=$checked;$totals[$i][1]+=$positive;?>
+ <td><?=$checked?></td><td><?=$positive?></td><?php endforeach;?>
+ <td><?=$n?></td><td><?=$p?></td><td><?=$n-$p?></td><td><?=$n?number_format(100*($n-$p)/$n,2,',','').'%':'—'?></td></tr>
+ <?php endforeach;?></tbody>
+ <tfoot><tr><th colspan="2">Jumlah</th><?php foreach($totals as [$checked,$positive]):?><td><?=$checked?></td><td><?=$positive?></td><?php endforeach;
+ $n=array_sum(array_column($totals,0));$p=array_sum(array_column($totals,1));?>
+ <td><?=$n?></td><td><?=$p?></td><td><?=$n-$p?></td><td><?=$n?number_format(100*($n-$p)/$n,2,',','').'%':'—'?></td></tr></tfoot></table></div>
+ <script>(()=>{let zoom=1;const table=document.getElementById('ckjw-preview-table');
+ for(const [id,step] of [['ckjw-zoom-out',-.25],['ckjw-zoom-in',.25]])
+ document.getElementById(id).addEventListener('click',()=>{zoom=Math.max(1,Math.min(3,zoom+step));table.style.zoom=zoom;});
+ })();</script>
  <?php endif;?>
  <?php if(($actor['role']??'')==='jumantik_rt'&&!is_string($document)&&$status!=='pending'):?>
  <h3>Tatanan Diperiksa</h3>
@@ -269,8 +302,25 @@ v3_page_start('Jumantik Mingguan');
  <li><?=v3_h($item['building'])?> · <?=v3_h(CKJW_SETTINGS[(int)$item['setting_id']])?> · <?=!$item['inspected']?'Tidak diperiksa':($item['positive']?'Jentik positif':'Jentik negatif')?></li>
  <?php endforeach;?></ul>
  <?php elseif(($actor['role']??'')==='jumantik_rw'):?>
- <form method="post" enctype="multipart/form-data"><?=$csrf?><input type="hidden" name="action" value="signature">
- <label>Tanda tangan Anda (JPG, maksimal 512 KB) <input name="signature" type="file" accept="image/jpeg" required></label><button class="button">Simpan tanda tangan</button></form>
+ <form method="post" id="ckjw-signature-form"><?=$csrf?><input type="hidden" name="action" value="signature">
+ <input type="hidden" name="signature_drawn" id="ckjw-signature-value">
+ <p>Tanda tangan Kordinator JRW</p>
+ <canvas id="ckjw-signature-pad" width="600" height="210" aria-label="Kotak tanda tangan"
+   style="display:block;width:100%;max-width:600px;background:white;border:1px solid #55716a;touch-action:none"></canvas>
+ <button type="button" id="ckjw-signature-clear">Ulangi</button>
+ <button class="button" id="ckjw-signature-save" disabled>Simpan tanda tangan</button></form>
+ <script>(()=>{const pad=document.getElementById('ckjw-signature-pad'), pen=pad.getContext('2d'),
+ form=document.getElementById('ckjw-signature-form'), save=document.getElementById('ckjw-signature-save');
+ let pointer=null;
+ function clear(){pen.fillStyle='white';pen.fillRect(0,0,pad.width,pad.height);save.disabled=true;}
+ function point(e){const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];}
+ clear();pen.strokeStyle='#17295a';pen.lineWidth=3;pen.lineCap='round';
+ pad.addEventListener('pointerdown',e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);pen.beginPath();pen.moveTo(...point(e));});
+ pad.addEventListener('pointermove',e=>{if(pointer!==e.pointerId)return;pen.lineTo(...point(e));pen.stroke();save.disabled=false;});
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(name,e=>{if(pointer===e.pointerId)pointer=null;});
+ document.getElementById('ckjw-signature-clear').addEventListener('click',clear);
+ form.addEventListener('submit',e=>{if(save.disabled){e.preventDefault();return;}document.getElementById('ckjw-signature-value').value=pad.toDataURL('image/jpeg',.86).split(',')[1];});
+ })();</script>
  <?php if(!is_string($document)&&$status!=='pending'):?><form method="post"><?=$csrf?><input type="hidden" name="action" value="finalize"><p>Setelah dikirim, Kasipem akan memeriksa rekap.</p><button class="button button-primary">Ajukan ke ASN Kasipem</button></form><?php endif;?>
  <?php endif;?>
  <?php if($status==='pending'&&($isKasipem||($actor['role']??null)==='jumantik_rw')):?>

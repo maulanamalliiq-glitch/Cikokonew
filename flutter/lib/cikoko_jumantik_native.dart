@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:printing/printing.dart';
 
 import 'api.dart';
+import 'cikoko_jumantik_signature.dart';
+import 'cikoko_jumantik_recap_view.dart';
 
 class CikokoJumantikNative extends StatefulWidget {
   const CikokoJumantikNative({
@@ -104,35 +105,34 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
     }
   }
 
-  Future<void> _pdf() async {
+  Future<void> _pdf(Map<String, dynamic> data) async {
     final url = _url(pdf: true);
     final headers = widget.api.authHeaders();
     final token = widget.api.token;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('PDF Rekap Jumantik')),
-      body: PdfPreview(
-        canChangePageFormat: false, canChangeOrientation: false, canDebug: false,
-        build: (_) async {
-          if (token != widget.api.token) throw ApiError('Sesi berubah. Masuk kembali.');
-          final result = await http.get(url, headers: headers).timeout(const Duration(seconds: 25));
-          if (result.statusCode != 200 || !(result.headers['content-type'] ?? '').contains('application/pdf')) {
-            throw ApiError('PDF belum dapat dibuka.');
-          }
-          return Uint8List.fromList(result.bodyBytes);
-        },
-      ),
-    )));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+      CikokoJumantikRecapView(data: data, loadPdf: data['status'] != 'verified' ? null : () async {
+        if (token != widget.api.token) throw ApiError('Sesi berubah. Masuk kembali.');
+        final result = await http.get(url, headers: headers).timeout(const Duration(seconds: 25));
+        if (result.statusCode != 200 || !(result.headers['content-type'] ?? '').contains('application/pdf')) {
+          throw ApiError('PDF belum dapat dibuka.');
+        }
+        return result.bodyBytes;
+      })));
   }
 
-  Future<void> _pick({bool signature = false}) async {
+  Future<void> _drawSignature() async {
+    final bytes = await Navigator.of(context).push<Uint8List>(MaterialPageRoute(
+      builder: (_) => const CikokoJumantikSignature()));
+    if (!mounted || bytes == null) return;
+    await _submit('signature', {}, file: XFile.fromData(bytes, name: 'tanda-tangan.jpg',
+      mimeType: 'image/jpeg'), upload: 'signature');
+  }
+
+  Future<void> _pick() async {
     try {
       final file = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (!mounted || file == null) return;
-      if (signature) {
-        await _submit('signature', {}, file: file, upload: 'signature');
-      } else {
-        setState(() => _letter = file);
-      }
+      setState(() => _letter = file);
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Foto belum dapat dipilih.')));
@@ -213,8 +213,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
               title: Text('RT ${r['rt']} · ${r['officer']}'),
               subtitle: Text((r['counts'] as List).fold<int>(0, (n, p) => n + (p[0] as num).toInt()).toString() + ' bangunan diperiksa'),
             )),
-            OutlinedButton.icon(onPressed: _busy ? null : _pdf,
-              icon: const Icon(Icons.picture_as_pdf), label: const Text('Buka PDF rekap')),
+            OutlinedButton.icon(onPressed: _busy ? null : () => _pdf(data),
+              icon: const Icon(Icons.picture_as_pdf), label: Text(status == 'verified' ? 'Buka PDF rekap' : 'Pratinjau rekap')),
             if (data['can_verify'] == true) FilledButton(
               onPressed: _busy ? null : () => _submit('approve', {}),
               child: const Text('Sahkan rekap sebagai Kasipem')),
@@ -222,8 +222,8 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
               OutlinedButton(onPressed: _busy ? null : () => _submit('return', {}),
                 child: const Text('Kembalikan untuk revisi')),
             if (widget.role == 'jumantik_rw') ...[
-              OutlinedButton(onPressed: _busy ? null : () => _pick(signature: true),
-                child: const Text('Unggah tanda tangan JPG')),
+              OutlinedButton(onPressed: _busy ? null : _drawSignature,
+                child: const Text('Buat tanda tangan di layar')),
               if (!locked && !waiting) FilledButton(onPressed: _busy ? null : () async {
                 final confirm = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
                   title: const Text('Ajukan rekap ke Kasipem?'),
@@ -238,6 +238,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
             ],
           ],
           if (widget.role == 'jumantik_rt') ...[
+            OutlinedButton(onPressed: () => _pdf({...data, 'status': 'rt_preview'}), child: const Text('Lihat rekap RT')),
             for (final row in rows)
               Text('${(row['counts'] as List).fold<int>(0, (n, p) => n + (p[0] as num).toInt())} diperiksa · target 50'),
             if (!locked && !waiting) Form(key: _form, child: Column(

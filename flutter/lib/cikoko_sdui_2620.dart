@@ -206,7 +206,9 @@ class CikokoUiHome2620 extends StatefulWidget {
     required this.defaultOrder,
     required this.onRefresh,
     this.loader,
+    this.leadingOrder = const [],
   });
+  final List<String> leadingOrder;
   final Map<String, Widget> childrenByKey;
   final List<String> defaultOrder;
   final Future<void> Function() onRefresh;
@@ -241,7 +243,7 @@ class _CikokoUiHome2620State extends State<CikokoUiHome2620> {
     builder: (context, snapshot) {
       final config = snapshot.data ?? {};
       final raw = config['sections'];
-      final order = <String>[];
+      final order = [...widget.leadingOrder];
       final visible = <String, bool>{};
       if (raw is List) {
         for (final value in raw) {

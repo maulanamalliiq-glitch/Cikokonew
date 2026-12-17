@@ -476,19 +476,13 @@ class V6Home extends StatelessWidget{
  @override Widget build(BuildContext context) {
   return CikokoUiHome2620(
     onRefresh: reload,
+    leadingOrder: const ['news','announcement','jumantik_status','bank_annual'],
     defaultOrder: const [
-      'hero', 'news', 'announcement', 'bank_annual', 'letters',
+      'news', 'announcement', 'jumantik_status', 'bank_annual', 'letters',
       'integrated_services', 'boarding', 'innovation',
-      'jumantik_status', 'activity', 'shortcuts', 'reviews',
+      'activity', 'shortcuts', 'reviews',
     ],
     childrenByKey: {
-      'hero': V6Hero(
-        onServices: () => navigate('Layanan Online'),
-        onAbout: () => navigate('Tentang Kami'),
-        photoUrl: websiteHeroUrl,
-        photoFit: websiteHeroFit,
-        photoAlignment: websiteHeroAlignment,
-      ),
       'news': V6NewsCarousel(
         items: items, api: api, onOpen: articleTap,
         onAll: () => navigate('Berita & Kegiatan'),

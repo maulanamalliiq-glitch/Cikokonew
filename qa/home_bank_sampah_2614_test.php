@@ -14,7 +14,7 @@ foreach([$home,$activity,$form,$api] as $src)check2614(is_string($src)&&strlen($
 // preserve every native widget and the exact default order, but may re-order
 // it after a validated Admin Utama publication.
 if(str_contains($home,'CikokoUiHome2620(')){
-  $order=strpos($home,"'hero', 'news', 'announcement', 'bank_annual', 'letters'");
+  $order=strpos($home,"'news','announcement','jumantik_status','bank_annual'");
   check2614($order!==false,
     'SDUI default must retain Berita, Agenda, Bank Sampah and Surat order.');
   foreach([
