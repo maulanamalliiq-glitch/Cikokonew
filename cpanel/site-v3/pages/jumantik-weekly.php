@@ -257,7 +257,9 @@ if ($native) {
         'locked'=>is_string($document),'coordinator'=>$coordinator['name']??null,
         'settings'=>CKJW_SETTINGS,'can_recap'=>$canRecap,'status'=>$status,
         'can_verify'=>$isKasipem && $status==='pending',
-        'inspections'=>($actor['role']??null)==='jumantik_rt'?ckjw_inspections($db,$rw,$monday,$actor['rt']):[],
+        'points'=>CKJW_POINTS,
+        'photo_candidates'=>$isKasipem&&$status==='pending'?ckjw_photo_candidates($db,$rw,$monday):[],
+        'inspections'=>($actor['role']??null)==='jumantik_rt'?ckjw_detail_rows($db,$rw,$monday,$actor['rt']):[],
 
         'rows'=>$canRecap?$rows:array_values(array_filter($rows,static fn($r)=>$r['rt']===$actor['rt'])),
         'dbd_count'=>$canRecap?(int)$caseCount->fetchColumn():null,
@@ -330,23 +332,34 @@ v3_page_start('Jumantik Mingguan');
  })();</script>
  <?php endif;?>
  <?php if(($actor['role']??'')==='jumantik_rt'&&!is_string($document)&&$status!=='pending'):?>
- <h3>Tatanan Diperiksa</h3>
- <form method="post" enctype="multipart/form-data"><?=$csrf?><input type="hidden" name="action" value="inspection">
+ <style>
+ .ckjw-entry{display:grid;gap:14px;margin-top:18px;color:#073e38}
+ .ckjw-entry .ckjw-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+ .ckjw-entry fieldset{border:1px solid #c5ded7;border-radius:14px;padding:16px;margin:0;min-width:0;background:#f4fbf8}
+ .ckjw-entry legend{font-weight:700;padding:0 6px}.ckjw-entry label{display:grid;gap:5px;font-weight:600}
+ .ckjw-entry select,.ckjw-entry input{max-width:100%;min-height:40px;padding:7px 10px;border:1px solid #92aea5;border-radius:8px;background:#fff;color:#163a36}
+ .ckjw-entry .ckjw-entry-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+ .ckjw-history{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;padding:0;list-style:none}
+ .ckjw-history li{padding:10px 12px;border:1px solid #d6e6e1;border-radius:10px;background:#fff}
+ .ckjw-history small{display:block}
+ </style>
+ <form class="ckjw-entry" method="post" enctype="multipart/form-data"><?=$csrf?><input type="hidden" name="action" value="inspection">
+ <fieldset><legend>Bangunan yang diperiksa</legend><div class="ckjw-fields">
  <label>Kode atau alamat bangunan <input name="building" maxlength="160" required></label>
  <label>Tatanan <select name="setting_id">
  <?php foreach(CKJW_SETTINGS as $i=>$name):?><option value="<?=$i?>"><?=v3_h($name)?></option><?php endforeach;?>
- </select></label>
- <fieldset><legend>Hasil pemeriksaan tiap titik air</legend>
+ </select></label></div></fieldset>
+ <fieldset><legend>Hasil pemeriksaan tiap titik air</legend><div class="ckjw-fields">
  <?php foreach(CKJW_POINTS as $index=>$point):?>
  <label><?=v3_h($point)?> <select name="points[<?=$index?>]">
  <option value="skip">Tidak diperiksa</option><option value="negative">Tidak ada jentik</option><option value="positive">Ada jentik</option>
  </select></label><?php endforeach;?>
- </fieldset>
- <label>Foto dokumentasi opsional <input type="file" name="photo" accept="image/jpeg,image/png"></label>
+ </div></fieldset>
+ <fieldset><legend>Dokumentasi</legend><label>Foto dokumentasi opsional <input type="file" name="photo" accept="image/jpeg,image/png"></label>
  <p>Pilih foto kegiatan tanpa identitas warga. Kasipem memilih foto yang boleh tampil di Berita Jumantik.</p>
- <button class="button button-primary">Simpan pemeriksaan</button></form>
- <ul><?php foreach(ckjw_inspections($db,$rw,$monday,$actor['rt']) as $item):?>
- <li><?=v3_h($item['building'])?> · <?=v3_h(CKJW_SETTINGS[(int)$item['setting_id']])?> · <?=!$item['inspected']?'Tidak diperiksa':($item['positive']?'Jentik positif':'Jentik negatif')?></li>
+ <div class="ckjw-entry-actions"><button class="button button-primary">Simpan laporan bangunan</button></div></fieldset></form>
+ <h3>Riwayat minggu ini</h3><ul class="ckjw-history"><?php foreach(ckjw_inspections($db,$rw,$monday,$actor['rt']) as $item):?>
+ <li><strong><?=v3_h($item['building'])?></strong><small><?=v3_h(CKJW_SETTINGS[(int)$item['setting_id']])?> · <?=!$item['inspected']?'Tidak diperiksa':($item['positive']?'Jentik positif':'Jentik negatif')?></small></li>
  <?php endforeach;?></ul>
  <?php elseif(($actor['role']??'')==='jumantik_rw'):?>
  <form method="post" id="ckjw-signature-form"><?=$csrf?><input type="hidden" name="action" value="signature">

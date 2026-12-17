@@ -23,6 +23,7 @@ class CikokoJumantikNative extends StatefulWidget {
 
 class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
   final _form = GlobalKey<FormState>();
+  final _buildingSection = GlobalKey();
   final _patient = TextEditingController();
   final _address = TextEditingController();
   final _age = TextEditingController();
@@ -219,6 +220,47 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
     ],
   ));
 
+  Widget _inspectionCard(String title, IconData icon, List<Widget> children, {Key? key}) {
+    final theme = Theme.of(context);
+    return Card(key: key, margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(icon, color: theme.colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+          ]),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      )));
+  }
+
+  Widget _rtProgress(Map<String, dynamic> data, List<dynamic> rows) {
+    final checked = rows.fold<int>(0, (sum, row) => sum + (row['counts'] as List)
+      .fold<int>(0, (count, pair) => count + (pair[0] as num).toInt()));
+    final theme = Theme.of(context);
+    return Card(color: theme.colorScheme.primaryContainer, child: Padding(
+      padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('RT ${data['rt']} / RW ${data['rw']}', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 10),
+          Text('$checked dari 50 bangunan diperiksa', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 7),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
+            value: (checked / 50).clamp(0.0, 1.0).toDouble(), minHeight: 7)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            OutlinedButton.icon(onPressed: _busy ? null : _chooseDate,
+              icon: const Icon(Icons.calendar_month_outlined), label: Text('${data['monday']} – ${data['sunday']}')),
+            OutlinedButton.icon(onPressed: () => _pdf({...data, 'status': 'rt_preview'}),
+              icon: const Icon(Icons.summarize_outlined), label: const Text('Lihat rekap RT')),
+          ]),
+        ],
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String,dynamic>>(
     future: _data,
@@ -236,11 +278,14 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
       final locked = data['locked'] == true;
       final status = data['status'];
       final waiting = status == 'pending';
+      final isRt = widget.role == 'jumantik_rt' && !widget.cases;
+      final pointCount = _pointResults.where((point) => point != 'skip').length;
+      final hasPositive = _pointResults.contains('positive');
       return ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 72), children: [
-        Text(widget.cases ? 'Laporan Kasus DBD' : 'Rekap Jumantik Mingguan',
+        if (!isRt) Text(widget.cases ? 'Laporan Kasus DBD' : 'Rekap Jumantik Mingguan',
           style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        Text('RW ${data['rw']}${widget.role == 'jumantik_rt' ? ' · RT ${data['rt']}' : ''}'),
+        if (!isRt) Text('RW ${data['rw']}'),
         const SizedBox(height: 10),
         if (widget.cases) _caseForm() else ...[
           if (_monitor) DropdownButtonFormField<int>(
@@ -248,7 +293,7 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
             items: [for (var i=1;i<=5;i++) DropdownMenuItem(value:i, child:Text('RW 0$i'))],
             onChanged: (rw) { if (rw != null) { _rw = rw; _reload(); } },
           ),
-          OutlinedButton.icon(onPressed: _busy ? null : _chooseDate,
+          if (!isRt) OutlinedButton.icon(onPressed: _busy ? null : _chooseDate,
             icon: const Icon(Icons.date_range), label: Text('${data['monday']} – ${data['sunday']}')),
           if (status == 'verified') const ListTile(leading: Icon(Icons.verified_outlined), title: Text('Terverifikasi Kasipem'))
           else if (waiting) const ListTile(title: Text('Menunggu verifikasi ASN Kasipem'))
@@ -284,51 +329,63 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
               }, child: const Text('Ajukan ke ASN Kasipem')),
             ],
           ],
-          if (widget.role == 'jumantik_rt') ...[
-            OutlinedButton(onPressed: () => _pdf({...data, 'status': 'rt_preview'}), child: const Text('Lihat rekap RT')),
-            for (final row in rows)
-              Text('${(row['counts'] as List).fold<int>(0, (n, p) => n + (p[0] as num).toInt())} diperiksa · target 50'),
-            if (!locked && !waiting) Form(key: _form, child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Tatanan Diperiksa', style: Theme.of(context).textTheme.titleMedium),
-                _field(_building, 'Kode atau alamat bangunan'),
-                DropdownButtonFormField<int>(
-                  key: ValueKey(_setting),
-                  initialValue: _setting,
-                  decoration: const InputDecoration(labelText: 'Tatanan'),
-                  items: [for (var i = 0; i < settings.length; i++) DropdownMenuItem(value: i, child: Text('${settings[i]}'))],
-                  onChanged: _busy ? null : (value) => setState(() => _setting = value ?? 0),
-                ),
-                if (points != null && points.length == _pointResults.length) ...[
-                  for (var i = 0; i < points.length; i++)
-                    Padding(padding: const EdgeInsets.only(bottom: 8),
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('$i-${_pointResults[i]}'),
-                        initialValue: _pointResults[i],
-                        decoration: InputDecoration(labelText: '${points[i]}'),
-                        items: const [
-                          DropdownMenuItem(value: 'skip', child: Text('Tidak diperiksa')),
-                          DropdownMenuItem(value: 'negative', child: Text('Tidak ada jentik')),
-                          DropdownMenuItem(value: 'positive', child: Text('Ada jentik')),
-                        ],
-                        onChanged: _busy ? null : (value) => setState(() => _pointResults[i] = value ?? 'skip'),
-                      )),
-                  OutlinedButton.icon(onPressed: _busy || !_pointResults.any((p) => p != 'skip') ? null : () => _pick(inspection: true),
-                    icon: const Icon(Icons.photo_outlined), label: Text(_inspectionPhoto?.name ?? 'Tambah foto dokumentasi')),
-                  const Text('Pilih foto tanpa identitas warga. Kasipem memilih foto untuk berita.'),
-                  FilledButton(onPressed: _busy ? null : () {
+          if (isRt) ...[
+            _rtProgress(data, rows),
+            const SizedBox(height: 10),
+            if (!locked && !waiting)
+              if (points == null || points.length != _pointResults.length)
+                _inspectionCard('Formulir belum tersedia', Icons.info_outline, [
+                  const Text('Server belum mengirim pilihan pemeriksaan. Muat ulang setelah patch cPanel aktif.'),
+                  OutlinedButton(onPressed: _reload, child: const Text('Muat ulang')),
+                ])
+              else Form(key: _form, child: Column(children: [
+                _inspectionCard('Bangunan yang diperiksa', Icons.location_on_outlined, [
+                  _field(_building, 'Kode atau alamat bangunan'),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey(_setting),
+                    initialValue: _setting,
+                    decoration: const InputDecoration(labelText: 'Tatanan', border: OutlineInputBorder()),
+                    items: [for (var i = 0; i < settings.length; i++) DropdownMenuItem(value: i, child: Text('${settings[i]}'))],
+                    onChanged: _busy ? null : (value) => setState(() => _setting = value ?? 0),
+                  ),
+                ], key: _buildingSection),
+                _inspectionCard('Pemeriksaan titik air', Icons.fact_check_outlined, [
+                  for (var i = 0; i < points.length; i++) ...[
+                    if (i > 0) const Divider(height: 14),
+                    Text('${points[i]}', style: Theme.of(context).textTheme.titleSmall),
+                    Wrap(spacing: 6, children: [
+                      for (final option in const [('skip', 'Lewati'), ('negative', 'Bebas jentik'), ('positive', 'Ada jentik')])
+                        ChoiceChip(label: Text(option.$2), selected: _pointResults[i] == option.$1,
+                          onSelected: _busy ? null : (_) => setState(() => _pointResults[i] = option.$1)),
+                    ]),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(pointCount == 0 ? 'Belum ada titik diperiksa' :
+                    '$pointCount titik diperiksa · ${hasPositive ? 'Jentik positif' : 'Jentik negatif'}'),
+                ]),
+                _inspectionCard('Foto dokumentasi', Icons.camera_alt_outlined, [
+                  OutlinedButton.icon(onPressed: _busy || pointCount == 0 ? null : () => _pick(inspection: true),
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: Text(_inspectionPhoto?.name ?? 'Tambah foto opsional', overflow: TextOverflow.ellipsis)),
+                  if (_inspectionPhoto != null)
+                    TextButton(onPressed: _busy ? null : () => setState(() => _inspectionPhoto = null),
+                      child: const Text('Hapus foto terpilih')),
+                  const Text('Pilih foto tanpa identitas warga. Kasipem memilih foto yang akan diterbitkan.'),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(onPressed: _busy ? null : () {
                     if (!_form.currentState!.validate()) return;
                     _submit('inspection', {'building': _building.text, 'setting_id': '$_setting',
                       for (var i = 0; i < _pointResults.length; i++) 'points[$i]': _pointResults[i]},
                       file: _inspectionPhoto, upload: 'photo');
-                  }, child: const Text('Simpan satu laporan bangunan')),
-                ] else const Text('Form pemeriksaan memerlukan patch cPanel 2645.'),
-              ],
-            )),
+                  }, icon: const Icon(Icons.save_outlined), label: const Text('Simpan laporan bangunan')),
+                ]),
+              ])),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Riwayat minggu ini')),
             for (final item in data['inspections'] as List? ?? const [])
-              ListTile(
-                onTap: _busy || locked || waiting ? null : () => setState(() {
+              Card(child: ListTile(
+                leading: Icon(item['positive'] == 1 ? Icons.warning_amber_rounded : Icons.location_city_outlined),
+                onTap: _busy || locked || waiting || points == null ? null : () {
+                  setState(() {
                   _building.text = '${item['building']}';
                   _setting = (item['setting_id'] as num).toInt();
                   _inspectionPhoto = null;
@@ -337,9 +394,12 @@ class _CikokoJumantikNativeState extends State<CikokoJumantikNative> {
                   for (var i = 0; i < _pointResults.length; i++) {
                     _pointResults[i] = decoded.length == _pointResults.length ? '${decoded[i]}' : 'skip';
                   }
-                }),
+                  });
+                  final form = _buildingSection.currentContext;
+                  if (form != null) Scrollable.ensureVisible(form, duration: const Duration(milliseconds: 250));
+                },
                 title: Text('${item['building']}'),
-                subtitle: Text('${settings[(item['setting_id'] as num).toInt()]} · ${item['inspected'] == 0 ? 'Tidak diperiksa' : (item['positive'] == 1 ? 'Jentik positif' : 'Jentik negatif')}')),
+                subtitle: Text('${settings[(item['setting_id'] as num).toInt()]} · ${item['inspected'] == 0 ? 'Tidak diperiksa' : (item['positive'] == 1 ? 'Jentik positif' : 'Jentik negatif')}'))),
           ],
         ],
         if (_busy) const LinearProgressIndicator(),
