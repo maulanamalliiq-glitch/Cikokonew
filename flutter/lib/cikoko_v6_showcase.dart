@@ -479,7 +479,7 @@ class V6Home extends StatelessWidget{
     defaultOrder: const [
       'hero', 'news', 'announcement', 'bank_annual', 'letters',
       'integrated_services', 'boarding', 'innovation',
-      'activity', 'shortcuts', 'reviews',
+      'jumantik_status', 'activity', 'shortcuts', 'reviews',
     ],
     childrenByKey: {
       'hero': V6Hero(
@@ -504,10 +504,9 @@ class V6Home extends StatelessWidget{
         api: api, onAll: () => navigate('Data Rumah Kos')),
       'innovation': V6InnovationPreview(
         api: api, onAll: () => navigate('Inovasi')),
-      'activity': Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        CikokoHomeJumantikStatus(onNews: () => navigate('Berita Jumantik Cikoko')),
-        CikokoActivityUpdates2614(role: role, navigate: navigate),
-      ]),
+      'jumantik_status': CikokoHomeJumantikStatus(onNews: () => navigate('Berita Jumantik Cikoko')),
+      'activity': CikokoActivityUpdates2614(
+        role: role, navigate: navigate),
       'shortcuts': Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
