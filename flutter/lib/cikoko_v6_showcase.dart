@@ -1,3 +1,4 @@
+import 'cikoko_home_jumantik_status.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'cikoko_design_tokens.dart';
@@ -503,8 +504,10 @@ class V6Home extends StatelessWidget{
         api: api, onAll: () => navigate('Data Rumah Kos')),
       'innovation': V6InnovationPreview(
         api: api, onAll: () => navigate('Inovasi')),
-      'activity': CikokoActivityUpdates2614(
-        role: role, navigate: navigate),
+      'activity': Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        CikokoHomeJumantikStatus(onNews: () => navigate('Berita Jumantik Cikoko')),
+        CikokoActivityUpdates2614(role: role, navigate: navigate),
+      ]),
       'shortcuts': Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -30,6 +30,7 @@ jobs:
           for file in cpanel/mobile-api/jumantik-weekly*.php cpanel/site-v3/pages/jumantik-weekly.php cpanel/site-v3/bootstrap.php cpanel/site-v3/router.php; do php -l "$file"; done
           php qa/jumantik_assignments.php
           php qa/jumantik_inspections.php
+          php qa/jumantik_summary.php
           mkdir -p dist
           php qa/jumantik_weekly.php dist/Contoh-Rekap-Jumantik-RW01.pdf
           sudo apt-get install -y poppler-utils
