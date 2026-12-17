@@ -72,7 +72,7 @@ class _CikokoJumantikRecapViewState extends State<CikokoJumantikRecapView> {
       lines.add(line(['${row['rt']}', '${row['officer']}', ...numbers.map((n) => '$n'), ...summary(numbers)]));
     }
     lines.add(line(['', 'Jumlah', ...sums.map((n) => '$n'), ...summary(sums)], heading: true));
-    return ColoredBox(color: Colors.white, child: DefaultTextStyle.merge(color: Colors.black,
+    return ColoredBox(color: Colors.white, child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.black),
       child: Padding(padding: const EdgeInsets.all(14), child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('Rekapitulasi Kegiatan Pemantauan Jentik di 7 Tatanan',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
