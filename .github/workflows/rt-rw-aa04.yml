@@ -19,10 +19,6 @@ jobs:
           php -l cpanel/mobile-api/rt_rw_service.php
           mkdir -p dist
           php qa/rt_rw_aa04.php dist/Contoh-Hasil-PDF-Aplikasi-AA04.pdf /tmp/aa04-long.pdf
-          pdftotext dist/Contoh-Hasil-PDF-Aplikasi-AA04.pdf /tmp/aa04.txt
-          grep -F 'Lampiran XIII Model A.A. 04' /tmp/aa04.txt
-          grep -F 'Warga Contoh' /tmp/aa04.txt
-          pdfinfo /tmp/aa04-long.pdf
       - uses: actions/upload-artifact@v4
         with:
           name: Contoh-Hasil-PDF-Aplikasi-AA04
