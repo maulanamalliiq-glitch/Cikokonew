@@ -73,7 +73,7 @@ class _CikokoJumantikMonitorState extends State<CikokoJumantikMonitor> {
         width: large ? double.infinity : 56,
         height: large ? 240 : 56,
         fit: large ? BoxFit.contain : BoxFit.cover,
-        errorBuilder: (_, _, _) => placeholder);
+        errorBuilder: (context, error, stackTrace) => placeholder);
   }
 
   String _areaLabel(Map row) =>
