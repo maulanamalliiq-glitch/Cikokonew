@@ -1,7 +1,7 @@
 name: Uji Surat Pengantar Model AA04
 on:
   push:
-    branches: [feat/surat-pengantar-aa04]
+    branches: [feat/surat-pengantar-aa04, feat/surat-aa04-stempel-foto]
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,7 @@ jobs:
       - name: Uji renderer dan route surat
         run: |
           php -l cpanel/mobile-api/rt-rw-aa04-pdf.php
+          php -l cpanel/mobile-api/rt-rw-aa04-stamp.php
           php -l cpanel/mobile-api/rt_rw_service.php
           mkdir -p dist
           php qa/rt_rw_aa04.php dist/Contoh-Hasil-PDF-Aplikasi-AA04.pdf /tmp/aa04-long.pdf

@@ -16,7 +16,7 @@ try{
         $file=tempnam(sys_get_temp_dir(),'aa04');
         $files[]=$file;
         $img=imagecreatetruecolor(200,100);
-        imagefill($img,0,0,imagecolorallocate($img,255,255,255));
+        imagefill($img,0,0,imagecolorallocate($img,246,240,225));
         $blue=imagecolorallocate($img,22,65,120);
         if($i%2===1) imageellipse($img,100,50,190,74,$blue);
         else imageline($img,36,60,160,43,$blue);
@@ -25,7 +25,7 @@ try{
     }
     $sample=cikoko_aa04_pdf($letter,$form,$files);
     $long=cikoko_aa04_pdf($letter,array_fill_keys(array_keys($form),str_repeat('Deskripsi contoh ',65)),$files);
-    if(!str_contains($sample,'/Count 1 /Kids') ||
+    if(substr_count($sample,'/SMask ')!==2 || !str_contains($sample,'/Count 1 /Kids') ||
        !preg_match('~/Im3 Do Q.*?/Im4 Do Q.*?/Im1 Do Q.*?/Im2 Do Q~s',$sample) ||
        str_contains($long,'/Count 1 /Kids'))throw new RuntimeException('Tata letak Model AA04 tidak sesuai.');
     if(isset($argv[1]))file_put_contents($argv[1],$sample);

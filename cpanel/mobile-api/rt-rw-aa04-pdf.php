@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/pdf_native.php';
+require_once __DIR__.'/rt-rw-aa04-stamp.php';
 
 function cikoko_aa04_date(string $value): string {
     return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $value, $m)
@@ -20,8 +21,19 @@ function cikoko_aa04_pdf(array $letter, array $form, array $files): string {
     foreach($images as $i=>$img){
         [$w,$h]=getimagesizefromstring($img);
         $dimensions[$i]=[$w,$h];
-        $id=5+$i;
+        $id=count($objects)+1;
         $resources.="/Im$i $id 0 R ";
+        $stamp=in_array($i,[2,4],true)?cikoko_aa04_stamp($img):null;
+        if($stamp!==null){
+            $w=$stamp['width'];$h=$stamp['height'];$alphaId=$id+1;
+            $dimensions[$i]=[$w,$h];
+            $pixels=$stamp['pixels'];$alpha=$stamp['alpha'];
+            $objects[$id]="<< /Type /XObject /Subtype /Image /Width $w /Height $h /ColorSpace /DeviceRGB " .
+              "/BitsPerComponent 8 /Filter /FlateDecode /SMask $alphaId 0 R /Length ".strlen($pixels)." >>\nstream\n".$pixels."\nendstream";
+            $objects[$alphaId]="<< /Type /XObject /Subtype /Image /Width $w /Height $h /ColorSpace /DeviceGray " .
+              '/BitsPerComponent 8 /Filter /FlateDecode /Length '.strlen($alpha)." >>\nstream\n".$alpha."\nendstream";
+            continue;
+        }
         $objects[$id]="<< /Type /XObject /Subtype /Image /Width $w /Height $h /ColorSpace /DeviceRGB ".
           '/BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($img)." >>\nstream\n".$img."\nendstream";
     }
@@ -38,7 +50,8 @@ function cikoko_aa04_pdf(array $letter, array $form, array $files): string {
         if(!isset($dimensions[$i]))return '';
         [$w,$h]=$dimensions[$i];$scale=min($boxW/$w,$boxH/$h);
         $iw=$w*$scale;$ih=$h*$scale;
-        return sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /Im%d Do Q\n",
+        return sprintf("q %s%.2F 0 0 %.2F %.2F %.2F cm /Im%d Do Q\n",
+          in_array($i,[2,4],true)?'/StampBlend gs ':'',
           $iw,$ih,$x+($boxW-$iw)/2,842-$y-($boxH+$ih)/2,$i);
     };
     $rt=str_pad((string)(int)$letter['rt'],3,'0',STR_PAD_LEFT);
@@ -102,8 +115,8 @@ function cikoko_aa04_pdf(array $letter, array $form, array $files): string {
       $text('Mengetahui',297.5,$y+80,9.5,false,true).
       $text("KETUA/WAKIL/SEKRETARIS *) RW. $rw",160,$y+107,8.5,true,true).
       $text("KETUA/WAKIL/SEKRETARIS *) RT. $rt",435,$y+107,8.5,true,true).
-      $place(3,84,$y+113,94,60).$place(4,181,$y+113,57,60).
-      $place(1,359,$y+113,94,60).$place(2,456,$y+113,57,60).
+      $place(3,105,$y+113,110,60).$place(4,192,$y+121,54,54).
+      $place(1,380,$y+113,110,60).$place(2,467,$y+121,54,54).
       $text('(',105,$y+187,9).$text(')',212,$y+187,9).
       $text('(',380,$y+187,9).$text(')',487,$y+187,9).
       "[1 1] 0 d\n".$line(112,$y+186,208,.5).$line(387,$y+186,483,.5)."[] 0 d\n".
@@ -116,7 +129,7 @@ function cikoko_aa04_pdf(array $letter, array $form, array $files): string {
         $contentId=count($objects)+1;
         $objects[$contentId]='<< /Length '.strlen($stream)." >>\nstream\n".$stream."endstream";
         $pageId=$contentId+1;
-        $objects[$pageId]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << $resources >> >> /Contents $contentId 0 R >>";
+        $objects[$pageId]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << $resources >> /ExtGState << /StampBlend << /Type /ExtGState /BM /Multiply >> >> >> /Contents $contentId 0 R >>";
         $refs[]="$pageId 0 R";
     }
     $objects[2]='<< /Type /Pages /Count '.count($refs).' /Kids ['.implode(' ',$refs).'] >>';
