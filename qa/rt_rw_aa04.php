@@ -16,8 +16,9 @@ try{
         $file=tempnam(sys_get_temp_dir(),'aa04');
         $files[]=$file;
         $img=imagecreatetruecolor(200,100);
-        imagefill($img,0,0,imagecolorallocate($img,246,240,225));
+        imagefill($img,0,0,($i%2===1 ? imagecolorallocate($img,246,240,225) : imagecolorallocate($img,255,255,255)));
         $blue=imagecolorallocate($img,22,65,120);
+        imagesetthickness($img,3);
         if($i%2===1) imageellipse($img,100,50,190,74,$blue);
         else imageline($img,36,60,160,43,$blue);
         imagestring($img,3,18,31,$label,$blue);
