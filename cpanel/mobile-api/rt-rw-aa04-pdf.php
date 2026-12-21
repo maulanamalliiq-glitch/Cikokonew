@@ -104,8 +104,9 @@ function cikoko_aa04_pdf(array $letter, array $form, array $files): string {
       $text("KETUA/WAKIL/SEKRETARIS *) RT. $rt",435,$y+107,8.5,true,true).
       $place(3,84,$y+113,94,60).$place(4,181,$y+113,57,60).
       $place(1,359,$y+113,94,60).$place(2,456,$y+113,57,60).
-      $text('( ........................................ )',160,$y+187,9,false,true).
-      $text('( ........................................ )',435,$y+187,9,false,true).
+      $text('(',105,$y+187,9).$text(')',212,$y+187,9).
+      $text('(',380,$y+187,9).$text(')',487,$y+187,9).
+      "[1 1] 0 d\n".$line(112,$y+186,208,.5).$line(387,$y+186,483,.5)."[] 0 d\n".
       $text('*) Coret yang tidak perlu',50,792,7.5).
       $text('*) Agar menyertakan Foto Copy KTP & KK Komputer.',50,804,7.5);
     $pages[]=$page;
