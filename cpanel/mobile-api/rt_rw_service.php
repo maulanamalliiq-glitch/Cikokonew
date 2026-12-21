@@ -187,17 +187,33 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         $q->execute([$uid]);$row=$q->fetch(PDO::FETCH_ASSOC);
         $ready=$row && is_file(__DIR__.'/private/'.basename((string)$row['signature_name']))
            && is_file(__DIR__.'/private/'.basename((string)$row['stamp_name']));
-        mobile_json(['ok'=>true,'ready'=>(bool)$ready]);
+        mobile_json(['ok'=>true,'ready'=>(bool)$ready,'has_stamp'=>$row && is_file(__DIR__.'/private/'.basename((string)$row['stamp_name']))]);
     }
     if($action==='rt_rw_signer_upload'){
         if($method!=='POST'||!in_array($role,['rt','rw'],true))mobile_error('Akses tidak diizinkan.',403);
         if(!$account)mobile_error('Akun petugas tidak ditemukan.',403);
         cikoko_rt_password($account,(string)($_POST['password']??''));
-        $signature=mobile_file('signature',true);
-        $stamp=mobile_file('stamp',true);
+        $drawn=null;
+        if(array_key_exists('signature_drawn',$_POST)){
+            require_once __DIR__.'/rt-rw-drawn-signature.php';
+            $drawn=cikoko_rt_drawn_signature($_POST['signature_drawn']);
+            if($drawn===null)mobile_error('Tanda tangan di layar tidak valid.',422);
+        }
+        $q=$db->prepare('SELECT stamp_name FROM '.$signerTable.' WHERE user_id=?');
+        $q->execute([$uid]);$oldStamp=(string)$q->fetchColumn();
+        $canReuse=$oldStamp!=='' && basename($oldStamp)===$oldStamp && is_file(__DIR__.'/private/'.$oldStamp);
+        $hasUpload=isset($_FILES['stamp']) && ($_FILES['stamp']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE;
+        if(!$canReuse&&!$hasUpload)mobile_error('Pilih gambar stempel resmi terlebih dahulu.',422);
+        $stamp=$hasUpload?mobile_file('stamp',true):$oldStamp;
+        $signature=null;
         try{
-            $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
-            $q->execute([$uid]);$previous=$q->fetch(PDO::FETCH_ASSOC);
+            if($drawn===null){
+                $signature=mobile_file('signature',true);
+            }else{
+                $signature=bin2hex(random_bytes(24)).'.jpg';
+                if(file_put_contents(__DIR__.'/private/'.$signature,$drawn,LOCK_EX)!==strlen($drawn))
+                    throw new RuntimeException('Tanda tangan belum dapat disimpan.');
+            }
             $st=$db->prepare('INSERT INTO '.$signerTable.'(user_id,signature_name,stamp_name)
               VALUES(?,?,?) ON DUPLICATE KEY UPDATE signature_name=VALUES(signature_name),
               stamp_name=VALUES(stamp_name)');
@@ -205,7 +221,8 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             // Keep previous private originals to avoid racing an in-flight approval.
             mobile_json(['ok'=>true,'ready'=>true]);
         }catch(Throwable $e){
-            @unlink(__DIR__.'/private/'.$signature);@unlink(__DIR__.'/private/'.$stamp);
+            if($signature!==null)@unlink(__DIR__.'/private/'.$signature);
+            if($hasUpload)@unlink(__DIR__.'/private/'.$stamp);
             error_log('RT/RW signer save error '.$e->getMessage());
             mobile_error('Penyimpanan TTD/stempel gagal.',503);
         }

@@ -97,7 +97,7 @@ jobs:
     name: Build APK ARM64 dan AAB signed
     needs: verify
     if: >-
-      (github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2650 TTD RT RW') ||
+      (github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2651 TTD RT RW') ||
       (github.ref == 'refs/heads/feat/penugasan-asn-bidang' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2649 ASN') ||
       (github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2648 Jumantik') ||
       ((github.ref == 'refs/heads/feat/desain-terpadu-2636' || github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && github.event_name == 'push' && github.event.head_commit.message == 'ci: build Cikoko 2636 unified design candidate') ||
@@ -114,8 +114,8 @@ jobs:
       CIKOKO_KEY_PASSWORD: ${{ secrets.CIKOKO_KEY_PASSWORD }}
       CIKOKO_KEY_ALIAS: androidkey
       EXPECTED_CERT: 394633E6A2F4C91C150D81B228908562D230D763031A0A0C205618B9D669D4E5
-      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && '2.6.50' || github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2.6.49' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.48' || (github.ref == 'refs/heads/feat/desain-terpadu-2636' || github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || github.ref == 'refs/heads/feat/foto-berita-2635' && '2.6.35' || github.ref == 'refs/heads/feat/publikasi-laporan-2634' && '2.6.34' || github.ref == 'refs/heads/feat/bank-sampah-warga-2633' && '2.6.33' || github.ref == 'refs/heads/feat/pemeliharaan-ui-2632' && '2.6.32' || github.ref == 'refs/heads/feat/lurah-lpj-2631' && '2.6.31' || github.ref == 'refs/heads/feat/account-role-2630' && '2.6.30' || github.ref == 'refs/heads/fix/foundation-2629' && '2.6.29' || github.ref == 'refs/heads/feat/wilayah-hardcheck-2628' && '2.6.28' || github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2.6.27' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2.6.26' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2.6.25' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2.6.24' || github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
-      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && '2650' || github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2649' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2648' || (github.ref == 'refs/heads/feat/desain-terpadu-2636' || github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || github.ref == 'refs/heads/feat/foto-berita-2635' && '2635' || github.ref == 'refs/heads/feat/publikasi-laporan-2634' && '2634' || github.ref == 'refs/heads/feat/bank-sampah-warga-2633' && '2633' || github.ref == 'refs/heads/feat/pemeliharaan-ui-2632' && '2632' || github.ref == 'refs/heads/feat/lurah-lpj-2631' && '2631' || github.ref == 'refs/heads/feat/account-role-2630' && '2630' || github.ref == 'refs/heads/fix/foundation-2629' && '2629' || github.ref == 'refs/heads/feat/wilayah-hardcheck-2628' && '2628' || github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2627' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2626' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2625' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2624' || github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
+      RELEASE_NAME: ${{ github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && '2.6.51' || github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2.6.49' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2.6.48' || (github.ref == 'refs/heads/feat/desain-terpadu-2636' || github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2.6.36' || github.ref == 'refs/heads/feat/foto-berita-2635' && '2.6.35' || github.ref == 'refs/heads/feat/publikasi-laporan-2634' && '2.6.34' || github.ref == 'refs/heads/feat/bank-sampah-warga-2633' && '2.6.33' || github.ref == 'refs/heads/feat/pemeliharaan-ui-2632' && '2.6.32' || github.ref == 'refs/heads/feat/lurah-lpj-2631' && '2.6.31' || github.ref == 'refs/heads/feat/account-role-2630' && '2.6.30' || github.ref == 'refs/heads/fix/foundation-2629' && '2.6.29' || github.ref == 'refs/heads/feat/wilayah-hardcheck-2628' && '2.6.28' || github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2.6.27' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2.6.26' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2.6.25' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2.6.24' || github.ref == 'refs/heads/fix/stability-security-2623' && '2.6.23' || inputs.version_name || '2.6.6' }}
+      RELEASE_CODE: ${{ github.ref == 'refs/heads/feat/ttd-layar-rt-rw' && '2651' || github.ref == 'refs/heads/feat/penugasan-asn-bidang' && '2649' || github.ref == 'refs/heads/feat/jumantik-mingguan-dbd' && '2648' || (github.ref == 'refs/heads/feat/desain-terpadu-2636' || github.ref == 'refs/heads/feat/final-2636' || github.ref == 'refs/heads/feat/terpadu-2636' || github.ref == 'refs/heads/feat/rombak-2636') && '2636' || github.ref == 'refs/heads/feat/foto-berita-2635' && '2635' || github.ref == 'refs/heads/feat/publikasi-laporan-2634' && '2634' || github.ref == 'refs/heads/feat/bank-sampah-warga-2633' && '2633' || github.ref == 'refs/heads/feat/pemeliharaan-ui-2632' && '2632' || github.ref == 'refs/heads/feat/lurah-lpj-2631' && '2631' || github.ref == 'refs/heads/feat/account-role-2630' && '2630' || github.ref == 'refs/heads/fix/foundation-2629' && '2629' || github.ref == 'refs/heads/feat/wilayah-hardcheck-2628' && '2628' || github.ref == 'refs/heads/feat/pjlp-cancel-refund-2627' && '2627' || github.ref == 'refs/heads/feat/pjlp-two-stage-2626' && '2626' || github.ref == 'refs/heads/feat/pjlp-sick-leave-deduction-2625' && '2625' || github.ref == 'refs/heads/feat/pjlp-surat-sakit-2624' && '2624' || github.ref == 'refs/heads/fix/stability-security-2623' && '2623' || inputs.version_code || '2606' }}
     steps:
       - uses: actions/checkout@v4
       - name: Periksa ketersediaan signing secrets
@@ -173,24 +173,24 @@ jobs:
           actual=$(grep -iE 'certificate.*SHA.?256' "$RUNNER_TEMP/apk-check.txt" | grep -oiE '[0-9a-f]{64}|([0-9a-f]{2}:){31}[0-9a-f]{2}' | head -n1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
           test "$actual" = "$EXPECTED_CERT"
       - name: Siapkan patch cPanel tanda tangan Ketua RT dan RW
-        if: env.RELEASE_CODE == '2650'
+        if: env.RELEASE_CODE == '2651'
         run: |
           set -euo pipefail
-          mkdir -p cpanel-2650/mobile-api
+          mkdir -p cpanel-2651/mobile-api
           for f in civic_lpj.php civic-lpj-document.php rt_rw_service.php rt-rw-drawn-signature.php; do
-            install -m 0644 "cpanel/mobile-api/$f" "cpanel-2650/mobile-api/$f"
+            install -m 0644 "cpanel/mobile-api/$f" "cpanel-2651/mobile-api/$f"
           done
-          cat > cpanel-2650/PANDUAN-CPANEL.txt <<'EOF'
-          CIKOKO SMART 2.6.50 (2650)
-          Overlay untuk backend Cikoko Smart 2649.
+          cat > cpanel-2651/PANDUAN-CPANEL.txt <<'EOF'
+          CIKOKO SMART 2.6.51 (2651)
+          Overlay kumulatif untuk backend Cikoko Smart 2649 atau 2650.
           Cadangkan basis data dan empat file terdampak. Uji pada salinan staging.
           Salin isi folder mobile-api ke mobile-api pada document root.
           Tabel mobile_civic_approval_signatures disiapkan oleh API LPJ saat dipakai.
           Uji persetujuan LPJ Ketua dan Surat Pengantar RT lalu RW dengan akun uji.
           Pastikan stempel RT/RW sudah terdaftar dan gambar muncul di PDF.
           EOF
-          (cd cpanel-2650 && zip -q -r "$GITHUB_WORKSPACE/dist/CikokoSmart-2650-Patch-cPanel.zip" .)
-          unzip -tq dist/CikokoSmart-2650-Patch-cPanel.zip
+          (cd cpanel-2651 && zip -q -r "$GITHUB_WORKSPACE/dist/CikokoSmart-2651-Patch-cPanel.zip" .)
+          unzip -tq dist/CikokoSmart-2651-Patch-cPanel.zip
       - name: Paketkan website cPanel dari commit yang sama
         if: env.RELEASE_CODE == '2632'
         run: python3 scripts/package_website_2632.py dist/CikokoSmart-2632-UI-Sinkron-Staging-cPanel.zip
