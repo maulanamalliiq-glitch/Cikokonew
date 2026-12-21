@@ -252,29 +252,14 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
             $files[]=__DIR__.'/private/approved/'.$filename;
         }
         $form=json_decode((string)$letter['form_json'],true)?:[];
-        require_once __DIR__.'/pdf_native.php';
-        cikoko_pdf_render('Surat-Pengantar-Cikoko-'.$id.'.pdf',[
-            'SURAT PENGANTAR RT / RW — KELURAHAN CIKOKO',
-            'REG: RT/RW-'.$id.'   Tanggal: '.$letter['created_at'],
-            'WILAYAH: RT '.$letter['rt'].' / RW '.$letter['rw'],
-            '',
-            'Nama pemohon: '.($form['nama']??$letter['applicant_name']),
-            'Tempat / Tanggal lahir: '.($form['tempat_lahir']??'').' / '.($form['tanggal_lahir']??''),
-            'No KTP/KK: '.($form['no_ktp_kk']??''),
-            'Agama / Kewarganegaraan: '.($form['agama']??'').' / '.($form['kewarganegaraan']??''),
-            'Pendidikan: '.($form['pendidikan']??''),
-            'Jenis kelamin: '.($form['jenis_kelamin']??''),
-            'Status / pekerjaan: '.($form['status']??'').' / '.($form['pekerjaan']??''),
-            'Alamat: '.($form['alamat']??''),
-            '',
-            'Maksud/Keperluan: '.($form['maksud_keperluan']??''),
-            '',
-            'Disetujui Ketua RT: '.($letter['rt_approved_at']??''),
-            'Disetujui Ketua RW: '.($letter['rw_approved_at']??''),
-            'Gambar: TTD RT | Stempel RT | TTD RW | Stempel RW (urut kiri-kanan)',
-            'Ini dokumen register internal dengan gambar tanda tangan/cap,',
-            'bukan Tanda Tangan Elektronik (TTE) tersertifikasi.',
-        ],$files);
+        require_once __DIR__.'/rt-rw-aa04-pdf.php';
+        $pdf=cikoko_aa04_pdf($letter,$form,$files);
+        header('Cache-Control: private, no-store');
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="Surat-Pengantar-Cikoko-'.$id.'.pdf"');
+        header('Content-Length: '.strlen($pdf));
+        echo $pdf;
+        exit;
     }
     if($action==='rt_rw_officers'){
         if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
@@ -464,3 +449,4 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
     }
     mobile_error('Aksi surat RT/RW tidak tersedia.',404);
 }
+
