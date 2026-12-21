@@ -20,6 +20,9 @@ function cikoko_civic_schema(PDO $db):void {
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           INDEX idx_owner(user_id,id), INDEX idx_scope(kind,rw,rt,status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $db->exec('CREATE TABLE IF NOT EXISTS mobile_civic_approval_signatures (
+          approval_id BIGINT UNSIGNED PRIMARY KEY, jpeg MEDIUMBLOB NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $db->exec('CREATE TABLE IF NOT EXISTS mobile_civic_approvals (
           id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
           lpj_id BIGINT UNSIGNED NOT NULL, user_id VARCHAR(80) NOT NULL,
@@ -291,14 +294,17 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
             $doc=cikoko_civic_item($db,$row);
             if (in_array($row['kind'],['lpj_rt','lpj_rw'],true)) {
                 $duties=$row['kind']==='lpj_rt'?['rt','bendahara_rt']:['rw','bendahara_rw'];
-                $q=$db->prepare('SELECT user_id,duty,action FROM mobile_civic_approvals WHERE lpj_id=? ORDER BY id');
+                $q=$db->prepare('SELECT a.user_id,a.duty,a.action,s.jpeg FROM mobile_civic_approvals a LEFT JOIN mobile_civic_approval_signatures s ON s.approval_id=a.id WHERE a.lpj_id=? ORDER BY a.id');
                 $q->execute([$id]);
                 $signers=[];
+                $chairSignature=null;
                 foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $approval) {
                     if (in_array($approval['action'],['edit','return'],true)) {
                         $signers=[];
+                        $chairSignature=null;
                     } elseif ($approval['action']==='approve' && in_array($approval['duty'],$duties,true)) {
                         $signers[$approval['duty']]=(string)$approval['user_id'];
+                        if($approval['duty']===$duties[0])$chairSignature=$approval['jpeg'];
                     }
                 }
                 $names=[];
@@ -311,7 +317,7 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
                     if (($signers[$duties[1]]??null)===$accountId) $names['treasurer']=$name;
                 }
                 require_once __DIR__.'/civic-lpj-document.php';
-                $pdf=cikoko_lpj_pdf($doc,$names);
+                $pdf=cikoko_lpj_pdf($doc,$names,$chairSignature);
                 header('Cache-Control: private, no-store');
                 header('Content-Type: application/pdf');
                 header('Content-Disposition: inline; filename="Cikoko-LPJ-'.$id.'.pdf"');
@@ -381,6 +387,13 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
             $db->prepare('UPDATE mobile_civic_pins SET failed_attempts=0,locked_until=NULL
               WHERE user_id=?')->execute([$uid]);
         }
+        $drawn=null;
+        if($decision==='approve' && array_key_exists('signature_drawn',$body)){
+          if(!in_array($required,['rt','rw'],true))mobile_error('Tanda tangan khusus tahap Ketua RT/RW.',403);
+          require_once __DIR__.'/rt-rw-drawn-signature.php';
+          $drawn=cikoko_rt_drawn_signature($body['signature_drawn']);
+          if($drawn===null)mobile_error('Tanda tangan di layar tidak valid.',422);
+        }
         $db->beginTransaction();
         try{
           $q=$db->prepare('SELECT * FROM mobile_civic_lpj WHERE id=? FOR UPDATE');$q->execute([$id]);$fresh=$q->fetch(PDO::FETCH_ASSOC);
@@ -390,6 +403,10 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
           $q=$db->prepare('UPDATE mobile_civic_lpj SET status=? WHERE id=?');$q->execute([$status,$id]);
           $q=$db->prepare('INSERT INTO mobile_civic_approvals(lpj_id,user_id,duty,action,notes) VALUES(?,?,?,?,?)');
           $q->execute([$id,$uid,$duty,$decision,$notes]);
+          if($drawn!==null){
+            $approvalId=$db->lastInsertId();
+            $db->prepare('INSERT INTO mobile_civic_approval_signatures(approval_id,jpeg) VALUES(?,?)')->execute([$approvalId,$drawn]);
+          }
           cikoko_civic_notify($db,$fresh,$status);$db->commit();
         }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
         mobile_json(['ok'=>true,'status'=>$status]);

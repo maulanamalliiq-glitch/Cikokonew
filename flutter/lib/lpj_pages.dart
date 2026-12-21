@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'cikoko_jumantik_signature.dart';
 import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -336,9 +338,18 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   pin.dispose();reason.dispose();
   if(decision=='approve'&& !RegExp(r'^[0-9]{6}$').hasMatch(submittedPin)){showMessage('PIN harus 6 digit');return;}
   if(decision=='return'&&submittedReason.length<5){showMessage('Alasan pengembalian minimal 5 karakter');return;}
+  final version=doc?['version'];
+  String? drawn;
+  if(decision=='approve' && const {'rt','rw'}.contains(expectedSigner)){
+   final bytes=await Navigator.of(context).push<Uint8List>(MaterialPageRoute(
+    builder:(_)=>const CikokoJumantikSignature()));
+   if(bytes==null||!mounted)return;
+   drawn=base64Encode(bytes);
+  }
   setState(()=>busy=true);
   try{
-   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason,'version':doc?['version']});
+   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason,'version':version,
+    if(drawn!=null)'signature_drawn':drawn});
    if(mounted){showMessage('Status LPJ berhasil diperbarui');await reload();}
   }catch(e){showMessage(e.toString());}
   finally{if(mounted)setState(()=>busy=false);}
@@ -379,7 +390,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
    const SizedBox(height:14),
    if(canReview)OutlinedButton.icon(onPressed:busy?null:setupPin,icon:const Icon(Icons.lock_outline),label:const Text('Atur / Ganti PIN Persetujuan')),
    if(canReview)Row(children:[
-    Expanded(child:FilledButton(onPressed:busy?null:()=>decide('approve'),child:const Text('Setujui dengan PIN'))),
+    Expanded(child:FilledButton(onPressed:busy?null:()=>decide('approve'),child:Text(const {'rt','rw'}.contains(expectedSigner)?'Setujui & tanda tangan':'Setujui dengan PIN'))),
     const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:busy?null:()=>decide('return'),child:const Text('Kembalikan'))),
    ]),
    const SizedBox(height:9),

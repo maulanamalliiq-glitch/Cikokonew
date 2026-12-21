@@ -398,10 +398,16 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         }
         $q=$db->prepare('SELECT signature_name,stamp_name FROM '.$signerTable.' WHERE user_id=?');
         $q->execute([$uid]);$signer=$q->fetch(PDO::FETCH_ASSOC);
+        $drawn=null;
+        if($decision==='approve' && array_key_exists('signature_drawn',$data)){
+            require_once __DIR__.'/rt-rw-drawn-signature.php';
+            $drawn=cikoko_rt_drawn_signature($data['signature_drawn']);
+            if($drawn===null)mobile_error('Tanda tangan di layar tidak valid.',422);
+        }
         if($decision==='approve' && (!$signer||
-            !is_file(__DIR__.'/private/'.basename((string)$signer['signature_name']))||
+            ($drawn===null && !is_file(__DIR__.'/private/'.basename((string)$signer['signature_name'])))||
             !is_file(__DIR__.'/private/'.basename((string)$signer['stamp_name'])))){
-            mobile_error('Unggah TTD dan stempel resmi sebelum menyetujui surat.',422);
+            mobile_error($drawn===null?'Unggah TTD dan stempel resmi sebelum menyetujui surat.':'Daftarkan stempel resmi di menu TTD & Stempel sebelum menyetujui surat.',422);
         }
         $newStatus=$decision==='reject'?'ditolak':($role==='rt'?'menunggu_rw':'terverifikasi');
         $by=$role==='rt'?'rt_approved_by':'rw_approved_by';
@@ -411,7 +417,16 @@ function cikoko_rt_dispatch(string $action,string $method,PDO $db,array $auth,st
         $stampCol=$role==='rt'?'rt_stamp_name':'rw_stamp_name';
         $sigCopy=null;$stampCopy=null;
         try{
-        $sigCopy=$decision==='approve'?cikoko_rt_snapshot((string)$signer['signature_name']):null;
+        if($drawn!==null){
+            $directory=__DIR__.'/private/approved';
+            if(!is_dir($directory)&&!@mkdir($directory,0750,true)&&!is_dir($directory))
+                throw new RuntimeException('Arsip persetujuan tidak tersedia.');
+            $sigCopy=bin2hex(random_bytes(24)).'.jpg';
+            if(file_put_contents($directory.'/'.$sigCopy,$drawn,LOCK_EX)!==strlen($drawn))
+                throw new RuntimeException('Tanda tangan belum dapat disimpan.');
+        }elseif($decision==='approve'){
+            $sigCopy=cikoko_rt_snapshot((string)$signer['signature_name']);
+        }
         $stampCopy=$decision==='approve'?cikoko_rt_snapshot((string)$signer['stamp_name']):null;
         // Optimistic concurrency: two devices cannot advance the same stage.
         $stmt=$db->prepare("UPDATE mobile_rt_rw_letters SET status=?, $by=?, $at=NOW(),

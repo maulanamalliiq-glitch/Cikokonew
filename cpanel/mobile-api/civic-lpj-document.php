@@ -33,7 +33,7 @@ function cikoko_lpj_money(mixed $value): string {
     return (float)$value===0.0 ? '-' : number_format((float)$value,0,',','.');
 }
 
-function cikoko_lpj_pdf(array $document, array $names=[]): string {
+function cikoko_lpj_pdf(array $document, array $names=[], ?string $chairSignature=null): string {
     $monthNames=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
     $period=(string)($document['period']??'');
     $month=$monthNames[(int)substr($period,5,2)-1]??'';
@@ -141,16 +141,30 @@ function cikoko_lpj_pdf(array $document, array $names=[]): string {
       $center((string)($names['chair']??'____________________'),$y+87,10,true,170).
       $center((string)($names['treasurer']??'____________________'),$y+87,10,true,431).
       $text('Tembusan:',40,$y+105,10).$text('Lurah Kelurahan Cikoko',40,$y+119,10);
+    $signatureInfo=$chairSignature===null?false:@getimagesizefromstring($chairSignature);
+    if($signatureInfo && $signatureInfo[2]===IMAGETYPE_JPEG){
+        $scale=min(155/$signatureInfo[0],43/$signatureInfo[1]);
+        $w=$signatureInfo[0]*$scale;$h=$signatureInfo[1]*$scale;
+        $body.=sprintf("q %.3F 0 0 %.3F %.3F %.3F cm /ChairSign Do Q\n",
+          $w,$h,170-$w/2,842-($y+78));
+    }
     $pages[]=$body;
     $objects=[1=>'<< /Type /Catalog /Pages 2 0 R >>',2=>'',
         3=>'<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>',
         4=>'<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'];
+    $imageResources='';
+    if($signatureInfo && $signatureInfo[2]===IMAGETYPE_JPEG){
+        $objects[5]="<< /Type /XObject /Subtype /Image /Width ".$signatureInfo[0].
+          " /Height ".$signatureInfo[1]." /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ".
+          strlen($chairSignature)." >>\nstream\n".$chairSignature."\nendstream";
+        $imageResources=' /XObject << /ChairSign 5 0 R >>';
+    }
     $refs=[];
     foreach ($pages as $stream) {
         $content=count($objects)+1;
         $objects[$content]='<< /Length '.strlen($stream)." >>\nstream\n".$stream."endstream";
         $page=$content+1;
-        $objects[$page]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents $content 0 R >>";
+        $objects[$page]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>$imageResources >> /Contents $content 0 R >>";
         $refs[]="$page 0 R";
     }
     $objects[2]='<< /Type /Pages /Count '.count($pages).' /Kids ['.implode(' ',$refs).'] >>';

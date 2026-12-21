@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'cikoko_jumantik_signature.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'surat_identifier.dart';
@@ -178,14 +181,22 @@ class _RtRwLettersState extends State<RtRwLettersPage> {
           ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
-            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Simpan Keputusan')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(decision == 'approve' ? 'Lanjut tanda tangan' : 'Simpan Keputusan')),
           ],
         )),
       );
-      if (approved != true) return;
+      if (approved != true || !mounted) return;
+      String? drawn;
+      if (decision == 'approve') {
+        final bytes = await Navigator.of(context).push<Uint8List>(MaterialPageRoute(
+          builder: (_) => const CikokoJumantikSignature()));
+        if (bytes == null || !mounted) return;
+        drawn = base64Encode(bytes);
+      }
       await widget.api.call('rt_rw_decide', body: {
         'id': id, 'decision': decision,
         'note': reason.text.trim(), 'current_password': password.text,
+        if (drawn != null) 'signature_drawn': drawn,
       });
       if (mounted) setState(refresh);
       flash('Verifikasi tersimpan.');

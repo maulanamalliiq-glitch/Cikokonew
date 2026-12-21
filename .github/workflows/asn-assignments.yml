@@ -1,7 +1,7 @@
 name: Cikoko - Uji Penugasan ASN
 on:
   push:
-    branches: [feat/penugasan-asn-bidang]
+    branches: [feat/penugasan-asn-bidang, feat/ttd-layar-rt-rw]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_mysql
+          extensions: mbstring, pdo_mysql, gd
       - run: |
           php -l cpanel/mobile-api/asn-assignment-core.php
           php -l cpanel/mobile-api/asn-assignments.php
@@ -31,6 +31,11 @@ jobs:
           php -l cpanel/site-v3/pages/jumantik-weekly.php
           php -l cpanel/site-v3/router.php
           php qa/asn_assignments.php
+          php -l cpanel/mobile-api/civic_lpj.php
+          php -l cpanel/mobile-api/civic-lpj-document.php
+          php -l cpanel/mobile-api/rt_rw_service.php
+          php -l cpanel/mobile-api/rt-rw-drawn-signature.php
+          php qa/rt_rw_drawn_signature.php
           php -l cpanel/mobile-api/asn-unit-reports.php
           php -l cpanel/mobile-api/index.php
           php -l cpanel/mobile-api/permissions.php
