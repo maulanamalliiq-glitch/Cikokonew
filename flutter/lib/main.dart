@@ -1,3 +1,4 @@
+import 'cikoko_jumantik_monitor.dart';
 import 'cikoko_dynamic_modules_2552.dart';
 import 'profile_editor.dart';
 import 'cikoko_unified_theme.dart';
@@ -686,6 +687,9 @@ class _HomeState extends State<HomePage> {
         ?CikokoJumantikNative(api:api,role:role)
         :const Center(child:Text('Form khusus akun Jumantik RT/RW.'));
     case 'Laporan Bidang ASN':return CikokoAsnReports(api:api);
+    case 'Pemantauan Laporan Jumantik':
+      return const {'admin','admin_kelurahan','asn','lurah','pejabat'}.contains(role)
+        ? CikokoJumantikMonitor(api:api) : featureUnavailable(section);
     case 'Monitoring Wilayah':
       return const {'jumantik_rw','lurah','asn','pejabat','admin'}.contains(role)
         ?CikokoJumantikNative(api:api,role:role):featureUnavailable(section);

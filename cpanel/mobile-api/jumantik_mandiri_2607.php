@@ -60,11 +60,14 @@ function ckjm_admin(array $actor):void {
     if((string)($actor['user_role']??'')!=='admin')
         mobile_error('Hanya Super Admin dapat memverifikasi laporan.',403);
 }
+function ckjm_can_monitor(array $actor): bool {
+    return in_array($actor['user_role']??'',['admin','admin_kelurahan','asn','lurah','pejabat'],true);
+}
 function ckjm_photo(PDO $db,int $id,array $actor):void {
     $q=$db->prepare('SELECT user_id,photo_name FROM mobile_jumantik_mandiri_2607 WHERE id=?');
     $q->execute([$id]);$row=$q->fetch();
     if(!$row)mobile_error('Foto tidak ditemukan.',404);
-    if((string)$actor['user_role']!=='admin' && (string)$actor['user_id']!==(string)$row['user_id'])
+    if((string)$actor['user_role']!=='admin' && !ckjm_can_monitor($actor) && (string)$actor['user_id']!==(string)$row['user_id'])
         mobile_error('Foto hanya untuk pengirim atau Super Admin.',403);
     $name=(string)$row['photo_name'];
     if(!preg_match('/^[a-f0-9]{40}\\.(jpg|png|webp)$/D',$name))
@@ -102,7 +105,7 @@ $action=(string)($_GET['action']??'');
 $method=(string)($_SERVER['REQUEST_METHOD']??'GET');
 $methods=[
   'news'=>'GET','mine'=>'GET','admin_list'=>'GET',
-  'photo'=>'GET','submit'=>'POST','admin_decide'=>'POST'
+  'photo'=>'GET','monitor_list'=>'GET','monitor_detail'=>'GET','submit'=>'POST','admin_decide'=>'POST'
 ];
 if(!isset($methods[$action]))mobile_error('Endpoint Jumantik Mandiri tidak tersedia.',404);
 if($methods[$action]!==$method)mobile_error('Metode tidak diizinkan.',405);
@@ -126,6 +129,38 @@ if($action==='photo'){
     $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     if(!$id)mobile_error('Foto tidak ditemukan.',404);
     ckjm_photo($db,(int)$id,$actor);
+}
+if(in_array($action,['monitor_list','monitor_detail'],true)){
+    if(!ckjm_can_monitor($actor))mobile_error('Akses khusus pejabat pemantau.',403);
+    $before=filter_var($_GET['before']??PHP_INT_MAX,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if(!$before)mobile_error('Posisi daftar tidak valid.',422);
+    if($action==='monitor_list'){
+        $q=$db->prepare('SELECT id,nama_pengirim AS officer,waktu AS reported_on,
+          status,(photo_name<>"") AS has_photo,user_id FROM mobile_jumantik_mandiri_2607
+          WHERE id<? ORDER BY id DESC LIMIT 40');
+        $q->execute([$before]);$items=$q->fetchAll(PDO::FETCH_ASSOC);
+        $users=[];
+        foreach(db_read('portal_users') as $user){
+            if(isset($user['id']))$users[(string)$user['id']]=$user;
+        }
+        foreach($items as &$item){
+            $user=$users[(string)$item['user_id']]??[];
+            $item['rt']=$user['rt']??null;$item['rw']=$user['rw']??null;
+            unset($item['user_id']);
+        }
+        unset($item);
+        mobile_json(['ok'=>true,'items'=>$items]);
+    }
+    $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if(!$id)mobile_error('Laporan tidak valid.',422);
+    $q=$db->prepare('SELECT id,nama_pengirim,nama_kepala_keluarga,alamat,waktu,status,
+      kegiatan,reject_reason,checks_json,(photo_name<>"") AS has_photo
+      FROM mobile_jumantik_mandiri_2607 WHERE id=?');
+    $q->execute([$id]);$item=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$item)mobile_error('Laporan tidak ditemukan.',404);
+    $item['checks']=json_decode($item['checks_json'],true)?:[];
+    unset($item['checks_json']);
+    mobile_json(['ok'=>true,'item'=>$item]);
 }
 if($action==='admin_list'){
     ckjm_admin($actor);

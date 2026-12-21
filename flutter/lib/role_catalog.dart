@@ -68,6 +68,7 @@ const roleFeatures = <String,RoleFeature>{
   'reviews_manage': RoleFeature('Rekap Ulasan','Detail penilaian pengguna dan cetak PDF','Rekap Ulasan',capability:'content:create'),
   'services_manage': RoleFeature('Kelola Layanan Terpadu','Atur logo, judul, keterangan dan tautan layanan warga','Kelola Layanan Terpadu',capability:'role:manage'),
   'bendahara_manage': RoleFeature('Manajemen Bendahara RT/RW','Khusus Admin Utama: akun, wilayah, status Bendahara RT dan RW','Manajemen Bendahara RT/RW',capability:'role:manage'),
+  'jumantik_detail_monitor': RoleFeature('Pemantauan Laporan Jumantik','Lihat laporan RT/RW dan Mandiri','Pemantauan Laporan Jumantik'),
   'jumantik_monitor': RoleFeature('Monitoring Wilayah','Rekap mingguan RT dan jumlah laporan DBD','Monitoring Wilayah'),
   'jumantik_dbd': RoleFeature('Laporan Kasus DBD','Kirim laporan dan foto surat rumah sakit','Laporan Kasus DBD'),
   'monitor': RoleFeature('Monitoring Wilayah','Ringkasan seluruh laporan wilayah','Monitoring Wilayah',connected:false),
@@ -141,6 +142,7 @@ List<RoleFeature> modulesForRole(String role, Map<String,bool> caps) {
    names.remove('monitor');
    names.add('jumantik_monitor');
  }
+ if(const {'admin','admin_kelurahan','asn','lurah','pejabat'}.contains(role))names.add('jumantik_detail_monitor');
  names.add('activity_public');
  if(role=='admin')names.add('activity_admin');
  names.add('jumantik_news');
@@ -165,7 +167,7 @@ const _asnProfileModules = <String,List<String>>{
 };
 List<RoleFeature> asnModules(String profile,Map<String,bool> caps) {
  final team=const {'staf_ekbang':'kasiekbang','staf_pem':'kasipem','staf_kesra':'kasikesra'}[profile]??profile;
- return [_asnReportDashboard,
+ return [_asnReportDashboard,roleFeatures['jumantik_detail_monitor']!,
   for(final key in _asnProfileModules[team]??const <String>[])
    if(roleFeatures[key] case final RoleFeature item)
     if(item.capability==null||caps[item.capability]==true)item,
