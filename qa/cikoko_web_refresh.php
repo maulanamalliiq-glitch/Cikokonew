@@ -24,6 +24,7 @@ file_put_contents($root.'/site-v3/modules/service-requirements.php','<?php funct
 file_put_contents($root.'/site-v3/modules/innovation-catalog.php','<?php function cki_list(){return [];}');
 foreach(['jumantik-weekly-news-cards.php','jumantik-status-card.php'] as $file)
     file_put_contents($root.'/site-v3/pages/'.$file,'');
+require $root.'/site-v3/bootstrap.php';
 ob_start();
 require $root.'/site-v3/pages/home.php';
 $html=ob_get_clean();
