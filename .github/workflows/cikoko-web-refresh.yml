@@ -1,0 +1,34 @@
+name: Uji tampilan website Cikoko
+on:
+  push:
+    branches: [feat/web-cpanel-ringkas]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+      - name: Periksa PHP dan render dengan data simulasi
+        run: |
+          php -l cpanel/site-v3/bootstrap.php
+          php -l cpanel/site-v3/pages/home.php
+          php -l cpanel/site-v3/pages/admin.php
+          node --check cpanel/assets/js/cikoko-web-refresh.js
+          mkdir -p dist
+          ln -s ../cpanel/assets dist/assets
+          php qa/cikoko_web_refresh.php dist/index.html
+      - name: Uji navigasi desktop dan ponsel
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install chromium --with-deps
+          python3 -m http.server 8137 --directory dist >/tmp/cikoko-web.log 2>&1 &
+          node qa/cikoko_web_refresh.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pratinjau-Website-Cikoko
+          path: dist/*.png
+          if-no-files-found: error

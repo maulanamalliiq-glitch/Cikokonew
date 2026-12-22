@@ -228,92 +228,51 @@ $pageTitle = match($section) {
 v3_page_start('Super Admin');
 $GLOBALS['v3_admin_workspace'] = true;
 ?>
-<style id="cikoko-admin-sidebar-scroll-fix-2622">
-/* Keep the admin navigation within the viewport and away from the footer. */
-@media (min-width: 741px) {
-  .ck-sync .admin-workspace .workspace-sidebar,
-  .admin-workspace .workspace-sidebar {
-    position: sticky !important;
-    top: 78px !important;
-    height: calc(100dvh - 78px) !important;
-    max-height: calc(100dvh - 78px) !important;
-    min-height: 0 !important;
-    align-self: start !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
-    box-sizing: border-box;
-  }
-  .admin-workspace .workspace-sidebar .workspace-brand { flex: 0 0 auto; }
-  .ck-sync .admin-workspace .workspace-sidebar nav,
-  .admin-workspace .workspace-sidebar nav {
-    display: flex !important;
-    flex-direction: column !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    scrollbar-width: thin;
-    overscroll-behavior: contain;
-    padding-bottom: 12px;
-  }
-  .admin-workspace .workspace-sidebar nav a { flex: 0 0 auto; }
-  .admin-workspace .workspace-sidebar .sidebar-shortcuts {
-    flex: 0 0 auto;
-    margin-top: 0 !important;
-    padding-top: 10px;
-    border-top: 1px solid rgba(255,255,255,.18);
-  }
-}
-@media (max-width: 740px) {
-  .ck-sync .admin-workspace .workspace-sidebar,
-  .admin-workspace .workspace-sidebar {
-    position: relative !important;
-    top: auto !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-  }
-  .ck-sync .admin-workspace .workspace-sidebar nav,
-  .admin-workspace .workspace-sidebar nav {
-    display: flex !important;
-    flex-direction: row !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-  }
-  .admin-workspace .workspace-sidebar nav a { white-space: nowrap; flex: 0 0 auto; }
-}
-</style>
+
 <main id="main" class="workspace admin-workspace civic-admin">
     <aside class="workspace-sidebar">
         <a class="workspace-brand" href="<?=v3_h(v3_path('admin'))?>">
             <img src="<?=v3_h(v3_path('assets/images/logo-cikoko-keren.jpg'))?>" alt="">
             <span><b>Super Admin</b><small>Kelurahan Cikoko</small></span>
         </a>
-        <nav aria-label="Menu administrasi Cikoko">
-            <div class="nav-caption">PEKERJAAN HARIAN</div>
-            <a class="<?=$section === 'ringkasan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin'))?>">Ringkasan</a>
-            <a class="<?=$section === 'laporan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=laporan'))?>">▦ Seluruh Laporan & Form</a>
-            <a class="<?=$section === 'akun' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=akun'))?>">Akun petugas</a>
-            <a href="<?=v3_h(v3_path('penugasan-asn'))?>">Penugasan ASN</a>
-            <a class="<?=$section === 'akses' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=akses'))?>">⚙ Hak Akses Petugas</a>
-            <a class="<?=$section === 'cuti' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=cuti'))?>">✓ Verifikasi Cuti</a>
-            <a class="<?=$section === 'chat' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=chat'))?>" data-chat-nav>✉ Chat warga <span class="ck-admin-badge" id="ck-admin-chat-badge" hidden></span></a>
-            <div class="nav-caption">KELOLA WEBSITE</div>            <a class="<?=$section === 'inovasi' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=inovasi'))?>">✧ Inovasi</a>
-
-            <?php foreach ($types as $key => $label): ?>
-                <a class="<?=$section === $key ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=' . $key))?>"><?=v3_h($label)?></a>
+        <?php
+        $civicAdminGroups = [
+            'Laporan dan layanan' => [
+                ['laporan','Laporan & formulir','admin?section=laporan'],
+                ['jumantik','Jumantik','admin?section=jumantik'],
+                ['bank-sampah','Bank Sampah','admin?section=bank-sampah'],
+                ['', 'Konfirmasi publikasi','publikasi-kegiatan?kelola=1'],
+            ],
+            'Akun dan pegawai' => [
+                ['akun','Akun petugas','admin?section=akun'],
+                ['', 'Penugasan ASN','penugasan-asn'],
+                ['akses','Hak akses petugas','admin?section=akses'],
+                ['cuti','Verifikasi cuti','admin?section=cuti'],
+                ['monitoring','Absensi PPPK / PJLP','admin?section=monitoring'],
+                ['kinerja-pppk','Kinerja PPPK','admin?section=kinerja-pppk'],
+            ],
+            'Konten website' => [
+                ...array_values(array_map(static fn($key,$label)=>[$key,$label,'admin?section='.$key],array_keys($types),$types)),
+                ['inovasi','Inovasi','admin?section=inovasi'],
+                ['ulasan','Ulasan pengguna','admin?section=ulasan'],
+            ],
+            'Pengaturan' => [
+                ['integrasi','Status layanan digital','admin?section=integrasi'],
+                ['', 'Editor desain aplikasi','editor-aplikasi.php'],
+            ],
+        ];
+        ?>
+        <nav class="ck-web-admin-nav" aria-label="Menu administrasi Cikoko">
+            <a <?=$section==='ringkasan'?'class="selected" aria-current="page"':''?> href="<?=v3_h(v3_path('admin'))?>">Ringkasan</a>
+            <a <?=$section==='chat'?'class="selected" aria-current="page"':''?> href="<?=v3_h(v3_path('admin?section=chat'))?>" data-chat-nav>Chat warga <span class="ck-admin-badge" id="ck-admin-chat-badge" hidden></span></a>
+            <?php foreach($civicAdminGroups as $group=>$links): ?>
+              <details <?=in_array($section,array_column($links,0),true)?'open':''?>>
+                <summary><?=v3_h($group)?></summary>
+                <?php foreach($links as [$key,$label,$destination]): ?>
+                  <a <?=$section===$key?'class="selected" aria-current="page"':''?> href="<?=v3_h(v3_path($destination))?>"><?=v3_h($label)?></a>
+                <?php endforeach; ?>
+              </details>
             <?php endforeach; ?>
-            <a href="<?=v3_h(v3_path('editor-aplikasi.php'))?>">✥ Editor Desain Aplikasi 2620</a>
-            <div class="nav-caption">PEMANTAUAN LAYANAN</div>
-            <a href="<?=v3_h(v3_path('publikasi-kegiatan?kelola=1'))?>">✓ Konfirmasi Publikasi Laporan</a>
-            <a class="<?=$section === 'bank-sampah' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=bank-sampah'))?>">♻ Bank Sampah</a>
-            <a class="<?=$section === 'kinerja-pppk' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=kinerja-pppk'))?>">▤ Kinerja PPPK</a>
-            <a class="<?=$section === 'monitoring' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=monitoring'))?>">▣ Monitoring Absensi PPPK / PJLP</a>
-            <a class="<?=$section === 'jumantik' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=jumantik'))?>">✧ Koordinator & Berita Jumantik</a>
-            <a class="<?=$section === 'ulasan' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=ulasan'))?>">☆ Ulasan pengguna</a>
-            <a class="<?=$section === 'integrasi' ? 'selected' : ''?>" href="<?=v3_h(v3_path('admin?section=integrasi'))?>">◉ Status layanan digital</a>
         </nav>
         <div class="sidebar-shortcuts">
             <a href="<?=v3_h(v3_path())?>">Lihat website ↗</a>

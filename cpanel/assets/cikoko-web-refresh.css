@@ -1,0 +1,195 @@
+/* Website presentation layer. Existing modules own their forms and actions. */
+body.v3-site.ck-sync.ck-web-refresh {
+  --web-ink:#142d31;
+  --web-green:#0a5248;
+  --web-deep:#073e38;
+  --web-muted:#526967;
+  --web-paper:#f2f8f5;
+  --web-line:#d7e6df;
+  --web-gold:#ffd576;
+  color:var(--web-ink);
+  background:var(--web-paper);
+}
+.ck-web-refresh :where(a,button,summary,input):focus-visible {
+  outline:3px solid #be7617;
+  outline-offset:3px;
+}
+.ck-web-refresh #main :where(section[id],details[id]), .ck-web-refresh #kontak,
+.ck-web-refresh #beranda { scroll-margin-top:90px; }
+body.ck-web-refresh .masthead.ck-header {
+  top:0;
+  min-height:70px;
+  color:white;
+  background:var(--web-deep);
+  border-bottom:1px solid #ffffff24;
+  box-shadow:0 4px 18px #1838321a;
+}
+body.ck-web-refresh .ck-header .brand :is(b,em,small) { color:#fff; }
+body.ck-web-refresh .ck-header .brand small { color:#cce7df; }
+body.ck-web-refresh .ck-header .brand img { border-radius:11px; }
+body.ck-web-refresh .ck-header .menu-toggle {
+  color:white; background:#ffffff14; border:1px solid #ffffff46;
+}
+body.ck-web-refresh .ck-header .site-nav {
+  gap:6px;
+  align-items:center;
+}
+body.ck-web-refresh .ck-header .site-nav :is(a,summary) {
+  min-height:42px; padding:9px 11px; border-radius:10px; color:white;
+  line-height:1.35; font-weight:700; text-decoration:none;
+}
+body.ck-web-refresh .ck-header .site-nav :is(a,summary):hover,
+body.ck-web-refresh .ck-header .site-nav a[aria-current=page] { background:#ffffff20;color:white; }
+body.ck-web-refresh .ck-header .site-nav .nav-login {
+  color:var(--web-deep);background:var(--web-gold);
+}
+.ck-web-refresh .ck-web-more { position:relative; }
+.ck-web-refresh .ck-web-more summary,
+.ck-web-refresh .ck-web-secondary summary,
+.ck-web-refresh .ck-web-admin-nav summary { cursor:pointer; }
+.ck-web-refresh .ck-web-more[open] > div {
+  position:absolute; right:0; top:calc(100% + 6px);
+  min-width:200px; padding:7px; background:white; border-radius:12px;
+  border:1px solid var(--web-line);box-shadow:0 14px 29px #062e3022;
+}
+body.ck-web-refresh .ck-header .ck-web-more > div a {
+  display:block; color:var(--web-ink); white-space:nowrap;
+}
+body.ck-web-refresh .ck-header .ck-web-more > div a:hover { color:var(--web-deep);background:#e5f4ee; }
+
+body.ck-web-refresh.ck-web-home .ck-main {
+  max-width:1190px; width:calc(100% - 40px); margin-inline:auto;
+  padding-top:22px;
+}
+.ck-web-welcome {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:16px; padding:27px 30px;
+  border-radius:23px; background:#0b5c50;
+  background:linear-gradient(114deg,#0a463e,#137361);
+  color:white; margin:0 0 24px;
+  box-shadow:0 10px 22px #0b443517;
+}
+.ck-web-welcome p { color:#d4eee5;margin:0 0 5px; font-size:14px; }
+body.ck-web-refresh .ck-web-welcome h1 {
+  color:white;font-size:clamp(30px,4.8vw,52px);line-height:1.05;margin:0;
+  letter-spacing:-.035em;
+}
+.ck-web-welcome-action {
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:10px 14px; min-height:44px; white-space:nowrap;
+  border-radius:12px;background:var(--web-gold);color:#15372c;
+  text-decoration:none;font-weight:750;
+}
+body.ck-web-refresh.ck-web-home .ck-section {
+  margin-block:0 17px; padding:18px 20px;
+  border:1px solid var(--web-line); border-radius:18px;
+  background:white; box-shadow:0 4px 12px #10383008;
+}
+body.ck-web-refresh.ck-web-home .ck-section-heading { margin-bottom:12px; gap:10px; }
+body.ck-web-refresh.ck-web-home .ck-section-heading h2 {
+  color:var(--web-ink);font-size:clamp(20px,3vw,29px);
+  margin:0;letter-spacing:-.025em;
+}
+body.ck-web-refresh.ck-web-home .ck-overline { letter-spacing:.08em;font-size:10px; }
+body.ck-web-refresh.ck-web-home .ck-news-track {
+  display:grid; grid-auto-flow:column;
+  grid-auto-columns:minmax(237px, calc((100% - 30px) / 3));
+  gap:14px;overflow:auto;scroll-snap-type:x proximity;
+  padding:2px 2px 8px;
+}
+body.ck-web-refresh.ck-web-home .ck-news-track .ck-news-card {
+  width:auto;min-width:0;scroll-snap-align:start;
+  border-radius:15px; border:1px solid var(--web-line);
+  box-shadow:none; overflow:hidden;
+}
+body.ck-web-refresh.ck-web-home .ck-news-cover { min-height:0; height:150px; }
+body.ck-web-refresh.ck-web-home .ck-news-cover img { width:100%;height:100%;object-fit:cover; }
+body.ck-web-refresh.ck-web-home .ck-civic-grid {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;
+}
+body.ck-web-refresh.ck-web-home .ck-civic-grid > :is(a,button) {
+  background:#eaf5ef;color:var(--web-deep); border:1px solid #dcebe3;
+  border-radius:12px; min-height:56px; justify-content:flex-start;
+}
+body.ck-web-refresh.ck-web-home .ck-civic-grid > :is(a,button):hover { background:#def0e6; }
+.ck-web-secondary {
+  margin:0 0 17px; border:1px solid var(--web-line);border-radius:16px;background:#fff;
+}
+.ck-web-secondary summary {
+  padding:15px 19px; font-size:16px; color:var(--web-deep); font-weight:750;
+}
+.ck-web-secondary-body { padding:0 12px 1px; }
+body.ck-web-refresh .ck-bottom-nav { background:#fff;border-top:1px solid var(--web-line); }
+body.ck-web-refresh .ck-chat-floating { background:var(--web-green);color:white; }
+body.ck-web-refresh .ck-footer { background:#e7f2ec; color:var(--web-ink); }
+body.ck-web-refresh .ck-footer :is(a,b,small,p) { color:var(--web-ink); }
+
+/* Account portal keeps its generated module buttons, permissions and events. */
+body.ck-web-refresh .ckp-shell:not(.ckp-embedded) {
+  margin-inline:auto;max-width:1190px;
+}
+body.ck-web-refresh .ckp-shell:not(.ckp-embedded) .ckp-hero {
+  background:linear-gradient(115deg,#083f37,#0b6857);
+  border:0;border-radius:19px;color:white;
+}
+body.ck-web-refresh .ckp-shell:not(.ckp-embedded) .ckp-hero :is(h1,p,small) { color:white; }
+body.ck-web-refresh .ckp-side .ckp-nav-group {
+  background:#f4faf7; border:1px solid var(--web-line); border-radius:10px;
+}
+body.ck-web-refresh .ckp-side .ckp-nav-item:where(:hover,[aria-current=true]) {
+  background:#dcf0e6;color:var(--web-deep);
+}
+
+/* Responsive admin navigation, keeping links and actions available. */
+body.ck-web-refresh .admin-workspace { width:min(calc(100% - 32px),1350px);margin-inline:auto; }
+body.ck-web-refresh .civic-admin .workspace-sidebar {
+  background:#103d39;color:white;border:0;border-radius:16px; min-width:0;
+}
+body.ck-web-refresh .civic-admin .workspace-head {
+  background:linear-gradient(115deg,#103d39,#16705e); border-radius:17px;
+}
+body.ck-web-refresh .civic-admin .workspace-sidebar :is(.workspace-brand,summary,a) { color:#fff; }
+body.ck-web-refresh .civic-admin .workspace-sidebar a.selected { color:var(--web-deep); }
+body.ck-web-refresh .civic-admin .ck-web-admin-nav {
+  display:flex; flex-direction:column; gap:5px; align-items:stretch;
+}
+body.ck-web-refresh .civic-admin .ck-web-admin-nav details { border-top:1px solid #ffffff2c; padding-top:5px; }
+body.ck-web-refresh .civic-admin .ck-web-admin-nav summary {
+  border-radius:8px;padding:11px 10px;font-weight:750;font-size:14px;
+}
+body.ck-web-refresh .civic-admin .ck-web-admin-nav details a { margin:3px 0 3px 6px; }
+body.ck-web-refresh .civic-admin .ck-web-admin-nav a {
+  white-space:normal; overflow-wrap:anywhere;
+}
+@media (min-width:761px) {
+  body.ck-web-refresh .civic-admin .workspace-sidebar {
+    position:sticky!important;top:82px!important;
+    max-height:calc(100dvh - 98px)!important;
+    height:auto!important;min-height:0!important;
+    display:flex!important;flex-direction:column;overflow:hidden!important;
+  }
+  body.ck-web-refresh .civic-admin .ck-web-admin-nav {overflow:auto;min-height:0;overscroll-behavior:contain;}
+  body.ck-web-refresh .civic-admin .sidebar-shortcuts {flex-shrink:0;}
+}
+@media (max-width:960px) {
+  body.ck-web-refresh .ck-header .menu-toggle { display:block!important; }
+  body.ck-web-refresh .ck-header .site-nav {
+    display:none!important;position:absolute;left:12px;right:12px;top:100%;
+    padding:9px;flex-direction:column;align-items:stretch;background:var(--web-deep);
+    border:1px solid #ffffff36;border-radius:12px;box-shadow:0 10px 24px #082e3680;
+    max-height:calc(100dvh - 86px);overflow:auto;
+  }
+  body.ck-web-refresh.menu-open .ck-header .site-nav { display:flex!important; }
+  .ck-web-refresh .ck-web-more[open] > div { position:static;margin-bottom:6px; }
+}
+@media (max-width:760px) {
+  body.ck-web-refresh.ck-web-home .ck-main {width:calc(100% - 24px);padding-top:12px;}
+  .ck-web-welcome {padding:19px 15px;border-radius:16px;margin-bottom:14px;}
+  .ck-web-welcome p {font-size:11px;}
+  .ck-web-welcome-action {padding:8px 10px;font-size:12px;}
+  body.ck-web-refresh.ck-web-home .ck-section {padding:13px 12px;border-radius:14px;}
+  body.ck-web-refresh.ck-web-home .ck-news-track {grid-auto-columns:minmax(205px,76%);}
+  body.ck-web-refresh.ck-web-home .ck-civic-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  body.ck-web-refresh .civic-admin .workspace-sidebar { position:relative!important; top:auto!important;height:auto!important;max-height:none!important;}
+  body.ck-web-refresh .civic-admin .ck-web-admin-nav {overflow:visible;}
+}
