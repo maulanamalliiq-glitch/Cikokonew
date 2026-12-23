@@ -38,3 +38,79 @@ jobs:
         run: |
           flutter pub get
           dart analyze lib/officer_identity.dart lib/profile_editor.dart
+  android:
+    needs: [php, app-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CIKOKO_KEYSTORE_PATH: ${{ github.workspace }}/flutter/android/cikoko_upload.jks
+      CIKOKO_STORE_PASSWORD: ${{ secrets.CIKOKO_STORE_PASSWORD }}
+      CIKOKO_KEY_PASSWORD: ${{ secrets.CIKOKO_KEY_PASSWORD }}
+      CIKOKO_KEY_ALIAS: androidkey
+      EXPECTED_CERT: 394633E6A2F4C91C150D81B228908562D230D763031A0A0C205618B9D669D4E5
+      RELEASE_NAME: '2.6.53'
+      RELEASE_CODE: '2653'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Periksa ketersediaan signing secrets
+        env:
+          CIKOKO_KEYSTORE_B64: ${{ secrets.CIKOKO_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CIKOKO_KEYSTORE_B64" || -z "$CIKOKO_STORE_PASSWORD" || -z "$CIKOKO_KEY_PASSWORD" ]]; then
+            echo '::error::Tambahkan tiga signing secrets lama pada Settings > Secrets and variables > Actions di Cikokonew. Jangan membuat keystore baru.'
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CIKOKO_KEYSTORE_B64" | base64 --decode > "$CIKOKO_KEYSTORE_PATH"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verifikasi sertifikat lama
+        run: |
+          set -euo pipefail
+          actual=$(keytool -list -v -keystore "$CIKOKO_KEYSTORE_PATH" -storepass:env CIKOKO_STORE_PASSWORD -alias "$CIKOKO_KEY_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')
+          test "$actual" = "$EXPECTED_CERT" || { echo '::error::Keystore tidak cocok dengan sertifikat Cikoko lama'; exit 1; }
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.5'
+          channel: stable
+          cache: true
+      - name: Atur versi build dan siapkan Android
+        run: |
+          set -euo pipefail
+          python3 scripts/set_build_version.py
+          cd flutter
+          flutter create --platforms=android --project-name=cikoko .
+          flutter pub get
+          cd ..
+          python3 scripts/check_identity.py
+      - name: Build dan verifikasi AAB serta APK
+        working-directory: flutter
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release --build-name="$RELEASE_NAME" --build-number="$RELEASE_CODE"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          aab=build/app/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$aab" > "$RUNNER_TEMP/aab-check.txt" 2>&1
+          grep -q 'jar verified' "$RUNNER_TEMP/aab-check.txt"
+          actual=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')
+          test "$actual" = "$EXPECTED_CERT"
+          cp "$aab" "$GITHUB_WORKSPACE/dist/CikokoSmart-v$RELEASE_NAME-$RELEASE_CODE-PLAY.aab"
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --build-name="$RELEASE_NAME" --build-number="$RELEASE_CODE"
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
+          signed="$GITHUB_WORKSPACE/dist/CikokoSmart-v$RELEASE_NAME-$RELEASE_CODE-arm64.apk"
+          "$apksigner" sign --ks "$CIKOKO_KEYSTORE_PATH" --ks-key-alias "$CIKOKO_KEY_ALIAS" --ks-pass env:CIKOKO_STORE_PASSWORD --key-pass env:CIKOKO_KEY_PASSWORD --out "$signed" "$apk"
+          "$apksigner" verify --verbose --print-certs "$signed" > "$RUNNER_TEMP/apk-check.txt"
+          actual=$(grep -iE 'certificate.*SHA.?256' "$RUNNER_TEMP/apk-check.txt" | grep -oiE '[0-9a-f]{64}|([0-9a-f]{2}:){31}[0-9a-f]{2}' | head -n1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          test "$actual" = "$EXPECTED_CERT"
+      - name: Siapkan patch cPanel tanda tangan Ketua RT dan RW
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cikoko-Android-2653
+          path: |
+            dist/*.apk
+            dist/*.aab
+          if-no-files-found: error
