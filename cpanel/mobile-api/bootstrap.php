@@ -89,6 +89,8 @@ function mobile_auth(bool $required=true):?array {
   }
  }
  if(!$active){if($required)mobile_error('Akun berubah atau tidak aktif. Silakan login ulang.',403);return null;}
+ require_once __DIR__.'/officer-identity.php';
+ ck_identity_guard_mobile($row);
  return $row;
 }
 function mobile_admin(array $u):void {if(!in_array($u['user_role'],['admin','admin_kelurahan'],true))mobile_error('Tidak memiliki hak akses',403);}

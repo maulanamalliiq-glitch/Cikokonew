@@ -96,6 +96,12 @@ try {
     if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         if ($monitor && !($isKasikesra && in_array($action,['approve','return'],true))) { if ($native) mobile_error('Akses hanya untuk pemantauan.',403); http_response_code(403); exit('Akses akun ini hanya untuk pemantauan.'); }
         if (!$native && !v3_csrf_valid()) throw new DomainException('Sesi formulir berakhir. Muat ulang halaman.');
+        if ($actor && in_array($action,['inspection','dbd','finalize'],true)) {
+            require_once dirname(__DIR__,2).'/mobile-api/officer-identity.php';
+            if ($native && !ck_identity_report_allowed($db,['user_role'=>$role,'user_id'=>$uid]))
+                mobile_json(['ok'=>false,'code'=>'officer_identity_required','error'=>'Lengkapi verifikasi petugas di Profil.'],403);
+            if (!$native) ck_identity_guard_web($role,$uid);
+        }
         if ($action==='assign' && $admin) {
             $target=(string)($_POST['uid']??'');
             $account=ckjw_accounts()[$target]??null;

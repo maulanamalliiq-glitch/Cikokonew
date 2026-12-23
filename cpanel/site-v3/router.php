@@ -26,6 +26,7 @@ if($path==='kantor'){
  if(!v3_logged_in()){header('Location: '.v3_path('login'),true,302);exit;}
  header('Location: '.v3_path(is_admin()?'admin?section=laporan':'akun'),true,302);exit;
 }
+if($path==='verifikasi-petugas'){require __DIR__.'/pages/officer-identity.php';exit;}
 if($path==='kantor-api'){require __DIR__.'/pages/portal-api.php';exit;}
 if($path==='login'){require __DIR__.'/pages/login.php';exit;}
 if($path==='daftar'){require __DIR__.'/pages/register.php';exit;}

@@ -7,6 +7,8 @@ $profile=ckj_profile($uid);
 if(!ckj_is_staff($role) || !$profile || ($profile['role']??'')!==$role){http_response_code(403);v3_page_start('Akses Jumantik RT/RW');echo '<main class="narrow-page"><div class="ckj-card"><h1>Akses khusus petugas Jumantik RT/RW</h1><p>Form ini tidak tersedia untuk warga atau akun petugas lainnya.</p></div></main>';v3_page_end();exit;}
 $error='';$success='';
 if($_SERVER['REQUEST_METHOD']==='POST'){
+ require_once dirname(__DIR__,2).'/mobile-api/officer-identity.php';
+ ck_identity_guard_web($role,$uid);
  if(!v3_csrf_valid())$error='Sesi formulir tidak valid. Muat ulang halaman.';
  else{try{$new=ckj_submit($profile,$_POST,$_FILES['foto1']??null);$success='Laporan berhasil diterima pada '.date('d M Y H:i',strtotime($new['waktu'])).' WIB dan menunggu pemeriksaan Super Admin.';}
  catch(InvalidArgumentException|DomainException $e){$error=$e->getMessage();}

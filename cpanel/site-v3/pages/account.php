@@ -5,6 +5,8 @@ $settings=portal_setting();$isWarga=$role==='warga';$types=$isWarga?array_values
 $records=array_values(array_filter(db_read('portal_submissions'),static fn($r)=>($r['user_id']??'')===$user['id']));usort($records,static fn($a,$b)=>strcmp((string)($b['created_at']??''),(string)($a['created_at']??'')));
 $error='';
 if($_SERVER['REQUEST_METHOD']==='POST'){
+ require_once dirname(__DIR__,2).'/mobile-api/officer-identity.php';
+ ck_identity_guard_web((string)$user['role'],(string)$user['id']);
  if(!v3_csrf_valid())$error='Sesi formulir berakhir. Muat ulang halaman.';
  elseif(($_POST['action']??'')==='submit'){
   $subject=trim((string)($_POST['subject']??''));$description=trim((string)($_POST['description']??''));$address=trim((string)($_POST['address']??''));$phone=trim((string)($_POST['phone']??''));

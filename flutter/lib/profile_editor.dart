@@ -1,3 +1,4 @@
+import 'officer_identity.dart';
 import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
@@ -24,6 +25,7 @@ class _State extends State<CikokoProfileEditor> {
  return ListView(padding:const EdgeInsets.all(14),children:[
   Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[CircleAvatar(radius:35,backgroundColor:const Color(0xffe9f2fc),child:Text(initial,style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold,color:Color(0xff12375d)))),const SizedBox(height:8),Text('${p['name']??''}',style:Theme.of(context).textTheme.titleMedium),Text('@${p['username']??''}',style:Theme.of(context).textTheme.bodySmall)]))),
   const SizedBox(height:10),
+  CikokoOfficerIdentity(key: ValueKey(p["id"]), api: widget.api),
   Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    const CikokoSectionBand('Informasi Profil', icon: Icons.badge_outlined),
    field('Nama Lengkap',name),

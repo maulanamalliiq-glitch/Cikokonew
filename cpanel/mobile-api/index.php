@@ -182,6 +182,9 @@ if(str_starts_with($action,'pjlp_')){
  pjlp_mobile_dispatch($action,$method);
 }
 $u=mobile_auth();$db=mobile_db();$uid=$u['user_id'];$admin=in_array($u['user_role'],['admin','admin_kelurahan'],true);
+if(in_array($action,['identity_status','identity_upload','identity_queue','identity_review','identity_photo'],true)){
+ ck_identity_dispatch($action,$method,$db,$u);
+}
 if($action==='foundation_status'){
  if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
  if($u['user_role']!=='admin')mobile_error('Khusus Admin Utama.',403);
