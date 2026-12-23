@@ -1,4 +1,5 @@
 import 'cikoko_section_band.dart';
+import 'officer_identity.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -193,6 +194,8 @@ class _InnovationPageState extends State<InnovationPage>{
 class CivicProfilePage extends StatefulWidget{final CikokoApi api;final ValueChanged<String>? onNavigate;final Future<void> Function()? onLogout;final bool startEditing;const CivicProfilePage({super.key,required this.api,this.onNavigate,this.onLogout,this.startEditing=false});@override State<CivicProfilePage> createState()=>_CivicProfileState();}
 class _CivicProfileState extends State<CivicProfilePage>{
  late Future<Map<String,dynamic>> pending;final fields={for(final k in ['name','username','phone','email','address','nik','rt','rw'])k:TextEditingController()};
+ Uint8List? verifiedPhoto;
+ bool identityRequired=false;
  final currentPassword=TextEditingController();bool editing=false,saving=false,avatarReady=false,_prefilled=false;int imageVersion=0;
  Future<Map<String,dynamic>> loadProfile()async{
   try{return await widget.api.call('v211_profile');}
@@ -219,7 +222,7 @@ class _CivicProfileState extends State<CivicProfilePage>{
   if(!_prefilled){fill(row);_prefilled=true;}
   final photoUrl=CikokoApi.root.replaceFirst('index.php','v211.php')+
     '?action=v211_profile_photo&v='+imageVersion.toString();
-  final hasImage=row['has_photo']==true||avatarReady;
+  final hasImage=verifiedPhoto!=null||(!identityRequired&&(row['has_photo']==true||avatarReady));
   final role=(widget.api.profile?['role']??'warga').toString();
   return ListView(padding:const EdgeInsets.all(14),children:[
    Container(key:const Key('v2562_account_header'),
@@ -236,11 +239,11 @@ class _CivicProfileState extends State<CivicProfilePage>{
      Row(children:[
       Stack(children:[
        CircleAvatar(radius:30,backgroundColor:const Color(0x33FFFFFF),
-        backgroundImage:hasImage?NetworkImage(photoUrl,
+        backgroundImage:verifiedPhoto!=null?MemoryImage(verifiedPhoto!):hasImage?NetworkImage(photoUrl,
           headers:{'Authorization':'Bearer '+(widget.api.token??'')}):null,
         child:hasImage?null:const Icon(Icons.person_outline,
           color:Colors.white,size:34)),
-       Positioned(right:0,bottom:0,child:Material(
+       if(!identityRequired) Positioned(right:0,bottom:0,child:Material(
         color:Colors.white,borderRadius:V6.radius(12),
         child:InkWell(onTap:uploadAvatar,
          borderRadius:V6.radius(12),
@@ -265,6 +268,12 @@ class _CivicProfileState extends State<CivicProfilePage>{
          color:Colors.white,size:22)),
      ]),
     ])),
+   CikokoOfficerIdentity(key:ValueKey(row['id']),api:widget.api,
+     onIdentityStatus:(required, photo){
+       if(mounted && (identityRequired!=required || verifiedPhoto!=photo)){
+         setState((){identityRequired=required;verifiedPhoto=photo;});
+       }
+     }),
    if(CikokoBankSampahApi2610.personalRoles.contains(role)) BankSampahProfileSummary2610(
      api:widget.api,onOpen:()=>widget.onNavigate?.call('Bank Sampah Cikoko')),
    const SizedBox(height:18),

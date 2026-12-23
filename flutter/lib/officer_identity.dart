@@ -8,8 +8,9 @@ import 'package:image_picker/image_picker.dart';
 import 'api.dart';
 
 class CikokoOfficerIdentity extends StatefulWidget {
-  const CikokoOfficerIdentity({super.key, required this.api});
+  const CikokoOfficerIdentity({super.key, required this.api, this.onIdentityStatus});
   final CikokoApi api;
+  final void Function(bool required, Uint8List? photo)? onIdentityStatus;
 
   @override
   State<CikokoOfficerIdentity> createState() => _CikokoOfficerIdentityState();
@@ -56,10 +57,10 @@ class _CikokoOfficerIdentityState extends State<CikokoOfficerIdentity> {
           : <dynamic>[];
       if (!mounted) return;
       setState(() { status = next; pending = queue; error = null; });
-      if (next['has_profile'] == true) {
-        final image = await photo('profile');
-        if (mounted) setState(() => profilePhoto = image);
-      }
+      final image = next['has_profile'] == true ? await photo('profile') : null;
+      if (!mounted) return;
+      setState(() => profilePhoto = image);
+      widget.onIdentityStatus?.call(next['required'] == true, image);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
@@ -68,7 +69,7 @@ class _CikokoOfficerIdentityState extends State<CikokoOfficerIdentity> {
   Future<void> pick(bool identityCard) async {
     try {
       final file = await picker.pickImage(
-        source: ImageSource.gallery, maxWidth: 2200, imageQuality: 85);
+        source: ImageSource.gallery, maxWidth: 2200, imageQuality: 85, requestFullMetadata: false);
       if (file != null && mounted) setState(() {
         if (identityCard) { ktp = file; } else { selfie = file; }
       });
@@ -151,7 +152,7 @@ class _CikokoOfficerIdentityState extends State<CikokoOfficerIdentity> {
           Expanded(child: Text('Verifikasi Petugas', style: Theme.of(context).textTheme.titleMedium)),
           IconButton(onPressed: busy ? null : refresh, tooltip: 'Perbarui', icon: const Icon(Icons.refresh)),
         ]),
-        if (profilePhoto != null) Center(child: CircleAvatar(radius: 32,
+        if (profilePhoto != null && widget.onIdentityStatus == null) Center(child: CircleAvatar(radius: 32,
           backgroundImage: MemoryImage(profilePhoto!))),
         if (required) ...[
           Text(labels[current?['status']] ?? 'Memuat status'),
