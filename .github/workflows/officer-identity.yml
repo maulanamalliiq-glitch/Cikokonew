@@ -22,7 +22,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql
       - run: |
-          git diff --name-only HEAD^ HEAD -- '*.php' | xargs -r -n1 php -l
+          find cpanel qa -name '*identity*.php' -print0 | xargs -0 -n1 php -l
           node --check cpanel/assets/js/cikoko-officer-identity.js
           php qa/officer-identity.php
   app-check:
@@ -106,11 +106,34 @@ jobs:
           "$apksigner" verify --verbose --print-certs "$signed" > "$RUNNER_TEMP/apk-check.txt"
           actual=$(grep -iE 'certificate.*SHA.?256' "$RUNNER_TEMP/apk-check.txt" | grep -oiE '[0-9a-f]{64}|([0-9a-f]{2}:){31}[0-9a-f]{2}' | head -n1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
           test "$actual" = "$EXPECTED_CERT"
-      - name: Siapkan patch cPanel tanda tangan Ketua RT dan RW
       - uses: actions/upload-artifact@v4
         with:
           name: Cikoko-Android-2653
           path: |
             dist/*.apk
             dist/*.aab
+          if-no-files-found: error
+
+  ios-pwa:
+    needs: [php, app-check]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.5'
+          channel: stable
+          cache: true
+      - working-directory: flutter
+        run: |
+          flutter create --platforms=web --project-name=cikoko .
+          printf '%s\n' '{{flutter_js}}' '{{flutter_build_config}}' '_flutter.loader.load();' > web/flutter_bootstrap.js
+          flutter pub get
+          flutter build web --release --base-href /app/ --build-name=2.6.53 --build-number=2653
+          rm -f build/web/index.html build/web/manifest.json build/web/favicon.png build/web/flutter_service_worker.js
+          rm -rf build/web/icons
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cikoko-PWA-2653-runtime
+          path: flutter/build/web/
           if-no-files-found: error
