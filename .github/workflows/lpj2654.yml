@@ -6,6 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gd, mbstring, pdo_mysql
+      - run: |
+          for file in cpanel/mobile-api/{civic_lpj,lpj-profile-seal,civic-lpj-document,rt-rw-aa04-stamp}.php; do php -l "$file"; done
+          php scripts/lpj2654-test.php
+          node --check cpanel/assets/js/cikoko-portal.js
   pwa:
     runs-on: ubuntu-latest
     steps:

@@ -52,6 +52,16 @@ class LpjLmkMenu extends StatelessWidget {
   ]);
 }
 
+String lpjStage(dynamic value,String kind) {
+  return switch(value){
+    'menunggu_ketua'=>'Menunggu ketua',
+    'menunggu_bendahara'=>'Menunggu bendahara',
+    'menunggu_kelurahan'=>kind.startsWith('lpj_lmk')?'Menunggu Lurah':'Menunggu Kasipem',
+    'dikembalikan'=>'Perlu revisi',
+    'selesai'=>'Selesai',
+    _=>value.toString().replaceAll('_',' '),
+  };
+}
 class _Expense {
  final activity=TextEditingController(),amount=TextEditingController(),notes=TextEditingController();
  void dispose(){activity.dispose();amount.dispose();notes.dispose();}
@@ -257,7 +267,7 @@ class _LpjPageState extends State<LpjPage> {
   const SizedBox(height:16),
   Text(widget.kind.startsWith('lpj_lmk')?'Sesuai format LPJ LMK Kelurahan Cikoko • A4 potret':'Sesuai format LPJ RT/RW Kelurahan Cikoko • A4 potret',style:const TextStyle(fontWeight:FontWeight.w600)),
   const SizedBox(height:12),
-  TextField(controller:period,onChanged:(_)=>_balance(),decoration:const InputDecoration(labelText:'BULAN & TAHUN (YYYY-MM)',helperText:'Contoh: 2026-01 = JANUARI 2026',border:OutlineInputBorder())),
+  TextField(enabled:!sending,controller:period,onChanged:(_)=>_balance(),decoration:const InputDecoration(labelText:'BULAN & TAHUN (YYYY-MM)',helperText:'Contoh: 2026-01 = JANUARI 2026',border:OutlineInputBorder())),
   const SizedBox(height:12),
   const Text('I. SALDO BULAN LALU',style:TextStyle(fontWeight:FontWeight.bold)),
   const SizedBox(height:8),
@@ -321,7 +331,7 @@ class _LpjPageState extends State<LpjPage> {
     Card(child:Column(children:[ListTile(
      leading:const Icon(Icons.receipt_long_outlined),
      title:Text('Periode '+(doc['period']??'-').toString()),
-     subtitle:Text('RT '+(doc['rt']??'-').toString()+' / RW '+(doc['rw']??'-').toString()+'\nStatus: '+(doc['status']??'-').toString().replaceAll('_',' ')+' • '+(doc['owner_name']??'').toString()),
+     subtitle:Text(((doc['rt']??'').toString().isEmpty?'':'RT '+doc['rt'].toString()+' / ')+'RW '+(doc['rw']??'-').toString()+'\nStatus: '+lpjStage(doc['status'],widget.kind)+' • '+(doc['owner_name']??'').toString()),
      trailing:const Icon(Icons.chevron_right),
      onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>LpjDetailPage(api:widget.api,docId:int.tryParse(doc['id'].toString())??0,kind:widget.kind))).then((_)=>reload()),
     ),if(doc['can_edit']==true)TextButton.icon(onPressed:()=>editRecord(doc),icon:const Icon(Icons.edit_outlined),label:const Text('Edit LPJ'))])),
@@ -389,7 +399,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
  Future<void> decide(String decision)async{
   final pin=TextEditingController(),reason=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-   title:Text(decision=='approve'?'Setujui LPJ':'Kembalikan LPJ'),
+   scrollable:true,title:Text(decision=='approve'?'Setujui LPJ':'Kembalikan LPJ'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     Text(decision=='approve'?(const {'rt','rw'}.contains(expectedSigner)?'PIN 6 digit membubuhkan TTD dan stempel yang tersimpan di akun Ketua.':'Masukkan PIN 6 digit untuk menyetujui dokumen.'):'Tuliskan alasan perbaikan (minimal 5 karakter).'),
     const SizedBox(height:10),
@@ -432,7 +442,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
    const SizedBox(height:8),
    Text('Periode: '+(doc?['period']??'-').toString()),
    Text('Wilayah: RT '+(doc?['rt']??'-').toString()+' / RW '+(doc?['rw']??'-').toString()),
-   Text('Status: '+(doc?['status']??'-').toString().replaceAll('_',' ')),
+   Text('Status: '+lpjStage(doc?['status'],widget.kind)),
    const Divider(height:28),
    Text('Saldo awal: Rp '+(payload['opening']??0).toString()),
    Text('Penerimaan: Rp '+(payload['income']??0).toString()),

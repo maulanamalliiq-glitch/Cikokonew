@@ -51,15 +51,37 @@ function cikoko_civic_schema(PDO $db):void {
     }
     $ready=true;
 }
+function ck_lpj_area($raw):string {
+    $v=trim((string)$raw);
+    return preg_match('/^0?[0-9]{1,2}$/D',$v) ? cikoko_optional_area((string)(int)$v) : '';
+}
+function ck_lpj_previous(PDO $db,string $kind,string $rt,string $rw,string $period):?int {
+    $prev=(new DateTimeImmutable($period.'-01'))->modify('-1 month')->format('Y-m');
+    $q=$db->prepare("SELECT payload_json FROM mobile_civic_lpj WHERE kind=? AND rt=? AND rw=? AND period=? AND status='selesai' LIMIT 2");
+    $q->execute([$kind,$rt,$rw,$prev]);
+    $rows=$q->fetchAll(PDO::FETCH_COLUMN);
+    if(!$rows)return null;
+    if(count($rows)>1)mobile_error('Ada lebih dari satu LPJ final bulan sebelumnya. Hubungi admin.',409);
+    $p=json_decode($rows[0],true);
+    $v=$p['closing']??null;
+    foreach(['opening','income','total_expenses','closing'] as $k){
+        if(!is_int($p[$k]??null)||$p[$k]<0||$p[$k]>1999999999998) mobile_error('Nominal LPJ final sebelumnya perlu diperiksa.',409);
+    }
+    if($p['opening']+$p['income']-$p['total_expenses']!==$v || $v>999999999999)
+        mobile_error('Periksa saldo LPJ final sebelumnya bersama admin.',409);
+    return $v;
+}
 function cikoko_civic_scope(array $auth,string $uid):array {
     $role=(string)($auth['user_role']??'');
     $user=cikoko_rt_user($uid);
     $duty=in_array($role,['admin','admin_kelurahan','asn','lurah','bendahara_rt','bendahara_rw','rt','rw','lmk'],true)
       && ($role==='admin'||($user&&($user['role']??'')===$role)) ? $role : '';
+    $profile=$duty==='asn'?cikoko_asn_assignment(mobile_db(),$uid):null;
+    if($duty==='asn' && !in_array($profile,['lurah','sekkel','kasipem','staf_pem'],true))$duty='';
     return [
-      'duty'=>$duty,
-      'rt'=>cikoko_optional_area($user['rt']??''),
-      'rw'=>cikoko_optional_area($user['rw']??''),
+      'profile'=>$profile,'duty'=>$duty,
+      'rt'=>ck_lpj_area($user['rt']??''),
+      'rw'=>ck_lpj_area($user['rw']??''),
     ];
 }
 function cikoko_civic_allowed(array $item,array $scope,string $uid):bool {
@@ -92,21 +114,25 @@ function cikoko_civic_version(PDO $db,array $row):string {
 function cikoko_civic_can_review(array $row,array $scope,string $uid):bool {
     if(!cikoko_civic_allowed($row,$scope,$uid))return false;
     $required=cikoko_civic_required_duty($row);
-    if($required==='kelurahan')return in_array($scope['duty'],['admin_kelurahan','asn','lurah'],true);
+    if($required==='kelurahan')return $scope['duty']==='asn' && ($scope['profile']??'')==='kasipem';
     if($required==='lurah')return $scope['duty']==='lurah';
     return $required!==''&&$scope['duty']===$required;
 }
 function cikoko_civic_notify(PDO $db,array $row,string $status):void {
     $required=cikoko_civic_required_duty(array_replace($row,['status'=>$status]));
     $targets=[(string)$row['user_id']=>true];
+    $reviewers=[];
+    if($required==='kelurahan'){
+        $reviewers=$db->query("SELECT uid FROM mobile_asn_assignments WHERE profile='kasipem'")->fetchAll(PDO::FETCH_COLUMN);
+    }
     foreach(db_read('portal_users') as $u){
       if(empty($u['active']))continue;
       $role=(string)($u['role']??'');$id=(string)($u['id']??'');
       if($id==='')continue;
-      if(($required==='kelurahan'&&in_array($role,['admin_kelurahan','asn','lurah'],true))||($required==='lurah'&&$role==='lurah'))$targets[$id]=true;
+      if(($required==='kelurahan'&&$role==='asn'&&in_array($id,$reviewers,true))||($required==='lurah'&&$role==='lurah'))$targets[$id]=true;
       elseif(in_array($required,['rt','rw','bendahara_rt','bendahara_rw','lmk'],true)&&$role===$required&&
-        cikoko_optional_area($u['rw']??'')===$row['rw']&&
-        (!in_array($role,['rt','bendahara_rt'],true)||cikoko_optional_area($u['rt']??'')===$row['rt']))$targets[$id]=true;
+        ck_lpj_area($u['rw']??'')===$row['rw']&&
+        (!in_array($role,['rt','bendahara_rt'],true)||ck_lpj_area($u['rt']??'')===$row['rt']))$targets[$id]=true;
     }
     $q=$db->prepare("INSERT INTO mobile_events(category,title,message,audience,recipient) VALUES(?,'Status LPJ diperbarui',?,'personal',?)");
     foreach(array_keys($targets) as $id)$q->execute([$row['kind'],'LPJ #'.$row['id'].' periode '.$row['period'].' — '.str_replace('_',' ',$status).'.',$id]);
@@ -136,7 +162,13 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
     if($duty==='')mobile_error('Akun tidak berwenang mengakses LPJ.',403);
     if($action==='civic_catalog'){
         if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
-        mobile_json(['ok'=>true,'scope'=>$scope,'kinds'=>['lpj_rt','lpj_rw','lpj_lmk_a','lpj_lmk_b']]);
+        $opening=null;
+        $period=(string)($_GET['period']??'');
+        $kind=in_array($duty,['rt','bendahara_rt'],true)?'lpj_rt':(in_array($duty,['rw','bendahara_rw'],true)?'lpj_rw':'');
+        if($kind!=='' && $scope['rw']!=='' && ($kind==='lpj_rw'||$scope['rt']!=='') && preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D',$period)){
+            $opening=ck_lpj_previous($db,$kind,$kind==='lpj_rt'?$scope['rt']:'',$scope['rw'],$period);
+        }
+        mobile_json(['ok'=>true,'previous_closing'=>$opening,'draft_key'=>hash('sha256',json_encode([$uid,$scope])),'scope'=>$scope,'kinds'=>['lpj_rt','lpj_rw','lpj_lmk_a','lpj_lmk_b']]);
     }
     if($action==='civic_recap'){
         if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
@@ -229,6 +261,11 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
         if(!$owner)mobile_error('Akun pemohon tidak aktif.',403);
         $status=str_starts_with($kind,'lpj_lmk')?'menunggu_lmk':'menunggu_ketua';
         $rt=$kind==='lpj_rt'?$rt:'';
+        if(in_array($kind,['lpj_rt','lpj_rw'],true)){
+            $previous=ck_lpj_previous($db,$kind,$rt,$rw,$period);
+            if($previous!==null && $opening!==$previous)
+                mobile_error('Saldo awal harus sama dengan saldo akhir bulan sebelumnya sebesar Rp '.number_format($previous,0,',','.').'.',422);
+        }
         $encoded=json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         $lock='civic2628:'.substr(hash('sha256',$kind.'|'.$rw.'|'.$rt.'|'.$period),0,48);
         $q=$db->prepare('SELECT GET_LOCK(?,10)');$q->execute([$lock]);
@@ -388,16 +425,21 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
               WHERE user_id=?')->execute([$uid]);
         }
         $drawn=null;
-        if($decision==='approve' && array_key_exists('signature_drawn',$body)){
-          if(!in_array($required,['rt','rw'],true))mobile_error('Tanda tangan khusus tahap Ketua RT/RW.',403);
-          require_once __DIR__.'/rt-rw-drawn-signature.php';
-          $drawn=cikoko_rt_drawn_signature($body['signature_drawn']);
-          if($drawn===null)mobile_error('Tanda tangan di layar tidak valid.',422);
+        if($decision==='approve' && in_array($required,['rt','rw'],true)){
+            // Profile registered by this chair, after PIN verification only.
+            require_once __DIR__.'/lpj-profile-seal.php';
+            $drawn=ck_lpj_profile_seal($db,$uid);
         }
+        if($row['status']==='menunggu_bendahara' && $decision==='approve')cikoko_asn_schema($db);
         $db->beginTransaction();
         try{
           $q=$db->prepare('SELECT * FROM mobile_civic_lpj WHERE id=? FOR UPDATE');$q->execute([$id]);$fresh=$q->fetch(PDO::FETCH_ASSOC);
           if(!$fresh||!cikoko_civic_can_review($fresh,$scope,$uid)||!hash_equals(cikoko_civic_version($db,$fresh),(string)($body['version']??'')))mobile_error('LPJ berubah atau tahap tidak sesuai. Muat ulang.',409);
+          if($decision==='approve' && $fresh['status']==='menunggu_kelurahan' && in_array($fresh['kind'],['lpj_rt','lpj_rw'],true)){
+              $prev=ck_lpj_previous($db,$fresh['kind'],$fresh['rt'],$fresh['rw'],$fresh['period']);
+              $values=json_decode($fresh['payload_json'],true);
+              if($prev!==null && ($values['opening']??null)!==$prev)mobile_error('Saldo awal berbeda dari bulan sebelumnya. Kembalikan LPJ untuk revisi.',409);
+          }
           $status=$decision==='return'?'dikembalikan':match($fresh['status']){
             'menunggu_ketua'=>'menunggu_bendahara','menunggu_bendahara','menunggu_lmk'=>'menunggu_kelurahan',default=>'selesai'};
           $q=$db->prepare('UPDATE mobile_civic_lpj SET status=? WHERE id=?');$q->execute([$status,$id]);
