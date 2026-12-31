@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'cikoko_jumantik_signature.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'cikoko_section_band.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +70,63 @@ class _LpjPageState extends State<LpjPage> {
  bool loading=true,creating=false,sending=false;
  int? editingId;String? editingVersion;int? nextBefore;
  final period=TextEditingController(),opening=TextEditingController(text:'0'),income=TextEditingController(text:'0');
+ final _vault=const FlutterSecureStorage();
+ String? _account;
+ int _serial=0;
+ bool _looking=false,_fixed=false;
+ String _balanceNote='';
+ String? get _slot {
+   final p=period.text.trim();
+   if(_account==null||!RegExp(r'^20[0-9]{2}-(0[1-9]|1[0-2])$').hasMatch(p))return null;
+   return 'lpj2654_${_account}_${widget.kind}_${editingId??0}_$p';
+ }
+ Future<void> _balance()async{
+   final n=++_serial,p=period.text.trim();
+   if(_fixed)opening.text='0';
+   setState((){_fixed=false;_looking=false;_balanceNote='';});
+   if(!RegExp(r'^20[0-9]{2}-(0[1-9]|1[0-2])$').hasMatch(p)||widget.kind.startsWith('lpj_lmk'))return;
+   setState(()=>_looking=true);
+   try{
+     final res=await widget.api.callWithQuery('civic_catalog',{'period':p});
+     if(!mounted||n!=_serial||period.text.trim()!=p)return;
+     final amount=res['previous_closing'];
+     setState((){
+       _fixed=amount is int;
+       if(_fixed)opening.text=amount.toString();
+       _balanceNote=_fixed?'Saldo dari LPJ final bulan sebelumnya.':'Isi saldo awal sesuai pembukuan.';
+     });
+   }catch(e){if(mounted&&n==_serial)setState(()=>_balanceNote='Saldo belum terkonfirmasi. $e');}
+   finally{if(mounted&&n==_serial)setState(()=>_looking=false);}
+ }
+ Future<void> _draft(bool save)async{
+   final key=_slot;
+   if(key==null){showError('Periksa periode dan koneksi ke server LPJ 2654.');return;}
+   try{
+     if(save){
+       await _vault.write(key:key,value:jsonEncode({'version':editingVersion,'opening':opening.text,'income':income.text,
+         'entries':[for(final e in expenses){'activity':e.activity.text,'amount':e.amount.text,'notes':e.notes.text}]}));
+       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Draf tersimpan di perangkat ini. Belum dikirim.')));
+       return;
+     }
+     final raw=await _vault.read(key:key);
+     if(!mounted||key!=_slot)return;
+     if(raw==null){showError('Belum ada draf untuk bulan ini.');return;}
+     final d=jsonDecode(raw) as Map;
+     if(d['version']!=editingVersion){showError('Versi laporan telah berubah. Buka laporan terbaru.');return;}
+     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Ganti isian dengan draf?'),actions:[
+       TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Batal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Buka'))]));
+     if(ok!=true||!mounted||key!=_slot||sending)return;
+     final rows=(d['entries'] as List).take(60).map((r){
+       final line=_Expense();line.activity.text=r['activity'];line.amount.text=r['amount'];line.notes.text=r['notes'];return line;
+     }).toList();
+     setState((){
+       if(!_fixed)opening.text=d['opening'];
+       income.text=d['income'];
+       for(final e in expenses){e.dispose();}
+       expenses..clear()..addAll(rows);
+     });
+   }catch(_){showError('Penyimpanan draf di perangkat ini tidak tersedia.');}
+ }
  final expenses=<_Expense>[];
  @override void initState(){super.initState();final now=DateTime.now();period.text=now.year.toString()+'-'+now.month.toString().padLeft(2,'0');reload();}
  @override void dispose(){period.dispose();opening.dispose();income.dispose();for(final e in expenses){e.dispose();}super.dispose();}
@@ -78,6 +135,7 @@ class _LpjPageState extends State<LpjPage> {
   try{
    final catalog=await widget.api.call('civic_catalog');
    final listing=await widget.api.call('civic_list');
+   _account=catalog['draft_key'] as String?;
    final rawScope=catalog['scope'];
    final raw=List<dynamic>.from(listing['items']??[]);
    if(mounted)setState((){
@@ -103,7 +161,7 @@ class _LpjPageState extends State<LpjPage> {
   for(final e in expenses){e.dispose();}expenses.clear();
   final now=DateTime.now();period.text=now.year.toString()+'-'+now.month.toString().padLeft(2,'0');
   opening.text='0';income.text='0';editingId=null;editingVersion=null;
-  setState(()=>creating=true);
+  _fixed=false;setState(()=>creating=true);_balance();
  }
  Future<void> editRecord(Map<String,dynamic> row)async{
   try{
@@ -120,7 +178,7 @@ class _LpjPageState extends State<LpjPage> {
    period.text=doc['period'].toString();opening.text=(p['opening']??0).toString();income.text=(p['income']??0).toString();
    editingId=int.tryParse(doc['id'].toString());editingVersion=doc['version'].toString();
    if(editingId==null)throw ApiError('ID LPJ tidak valid.');
-   setState(()=>creating=true);
+   _fixed=false;setState(()=>creating=true);_balance();
   }catch(e){showError(e.toString());}
  }
  String get region {
@@ -171,13 +229,14 @@ class _LpjPageState extends State<LpjPage> {
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Batal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kirim LPJ'))],
   ));
   if(confirm!=true||!mounted)return;
-  setState(()=>sending=true);
+  final draftKey=_slot;setState(()=>sending=true);
   try{
    await widget.api.call(editingId==null?'civic_submit':'civic_edit',body:{
     if(editingId!=null)...{'id':editingId,'version':editingVersion},
     'kind':widget.kind,'period':p,
     'fields':{'opening':o,'income':i,'entries':entries},
    });
+   if(draftKey!=null){try{await _vault.delete(key:draftKey);}catch(_){}}
    if(!mounted)return;
    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('LPJ berhasil dikirim untuk persetujuan.')));
    setState((){creating=false;editingId=null;editingVersion=null;});await reload();
@@ -186,7 +245,7 @@ class _LpjPageState extends State<LpjPage> {
  }
  void showError(String message){if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),backgroundColor:Colors.red.shade700));}
  Widget moneyInput(String label,TextEditingController controller)=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
-  controller:controller,keyboardType:TextInputType.number,
+  controller:controller,readOnly:controller==opening&&(_fixed||_looking),keyboardType:TextInputType.number,
   inputFormatters:[FilteringTextInputFormatter.digitsOnly],
   onChanged:(_)=>setState((){}),
   decoration:InputDecoration(labelText:label,prefixText:'Rp ',border:const OutlineInputBorder()),
@@ -198,10 +257,12 @@ class _LpjPageState extends State<LpjPage> {
   const SizedBox(height:16),
   Text(widget.kind.startsWith('lpj_lmk')?'Sesuai format LPJ LMK Kelurahan Cikoko • A4 potret':'Sesuai format LPJ RT/RW Kelurahan Cikoko • A4 potret',style:const TextStyle(fontWeight:FontWeight.w600)),
   const SizedBox(height:12),
-  TextField(controller:period,decoration:const InputDecoration(labelText:'BULAN & TAHUN (YYYY-MM)',helperText:'Contoh: 2026-01 = JANUARI 2026',border:OutlineInputBorder())),
+  TextField(controller:period,onChanged:(_)=>_balance(),decoration:const InputDecoration(labelText:'BULAN & TAHUN (YYYY-MM)',helperText:'Contoh: 2026-01 = JANUARI 2026',border:OutlineInputBorder())),
   const SizedBox(height:12),
   const Text('I. SALDO BULAN LALU',style:TextStyle(fontWeight:FontWeight.bold)),
   const SizedBox(height:8),
+  if(_looking)const LinearProgressIndicator(),
+  if(_balanceNote.isNotEmpty)Text(_balanceNote),
   moneyInput('Saldo bulan sebelumnya',opening),
   const Text('II. PENERIMAAN UANG PENYELENGGARAAN BULAN INI',style:TextStyle(fontWeight:FontWeight.bold)),
   const SizedBox(height:8),
@@ -227,9 +288,13 @@ class _LpjPageState extends State<LpjPage> {
   const SizedBox(height:16),
   financialSummary(),
   const SizedBox(height:10),
-  Text(widget.kind.startsWith('lpj_lmk')?'PDF cetak memuat kolom tanda tangan Anggota LMK. Pengesahan tetap melalui PIN petugas berwenang.':'PDF cetak memuat kolom tanda tangan Ketua RT/RW dan Bendahara Pengeluaran serta tembusan Lurah. Pengesahan tetap melalui PIN petugas berwenang.'),
+  Text(widget.kind.startsWith('lpj_lmk')?'PDF cetak memuat kolom tanda tangan Anggota LMK. Pengesahan tetap melalui PIN petugas berwenang.':'Ketua → Bendahara → Kasipem. TTD dan stempel Ketua diambil dari akun saat persetujuan dengan PIN.'),
   const SizedBox(height:12),
-  FilledButton.icon(onPressed:sending?null:submit,icon:const Icon(Icons.send_outlined),label:Text(sending?'Mengirim...':'Kirim LPJ')),
+  Wrap(spacing:10,runSpacing:6,children:[
+   OutlinedButton.icon(onPressed:sending||_looking?null:()=>_draft(true),icon:const Icon(Icons.save_outlined),label:const Text('Simpan draf')),
+   TextButton(onPressed:sending||_looking?null:()=>_draft(false),child:const Text('Buka draf bulan ini'))]),
+  const SizedBox(height:8),
+  FilledButton.icon(onPressed:sending||_looking?null:submit,icon:const Icon(Icons.send_outlined),label:Text(sending?'Mengirim...':'Kirim LPJ')),
   const SizedBox(height:6),
   OutlinedButton(onPressed:sending?null:()=>setState(()=>creating=false),child:const Text('Kembali ke daftar')),
   const SizedBox(height:24),
@@ -326,7 +391,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
    title:Text(decision=='approve'?'Setujui LPJ':'Kembalikan LPJ'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
-    Text(decision=='approve'?'Masukkan PIN 6 digit untuk menyetujui dokumen.':'Tuliskan alasan perbaikan (minimal 5 karakter).'),
+    Text(decision=='approve'?(const {'rt','rw'}.contains(expectedSigner)?'PIN 6 digit membubuhkan TTD dan stempel yang tersimpan di akun Ketua.':'Masukkan PIN 6 digit untuk menyetujui dokumen.'):'Tuliskan alasan perbaikan (minimal 5 karakter).'),
     const SizedBox(height:10),
     if(decision=='approve')TextField(controller:pin,obscureText:true,keyboardType:TextInputType.number,maxLength:6,inputFormatters:[FilteringTextInputFormatter.digitsOnly],decoration:const InputDecoration(labelText:'PIN petugas')),
     if(decision!='approve')TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'Alasan pengembalian')),
@@ -339,17 +404,9 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
   if(decision=='approve'&& !RegExp(r'^[0-9]{6}$').hasMatch(submittedPin)){showMessage('PIN harus 6 digit');return;}
   if(decision=='return'&&submittedReason.length<5){showMessage('Alasan pengembalian minimal 5 karakter');return;}
   final version=doc?['version'];
-  String? drawn;
-  if(decision=='approve' && const {'rt','rw'}.contains(expectedSigner)){
-   final bytes=await Navigator.of(context).push<Uint8List>(MaterialPageRoute(
-    builder:(_)=>const CikokoJumantikSignature()));
-   if(bytes==null||!mounted)return;
-   drawn=base64Encode(bytes);
-  }
   setState(()=>busy=true);
   try{
-   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason,'version':version,
-    if(drawn!=null)'signature_drawn':drawn});
+   await widget.api.call('civic_review',body:{'id':widget.docId,'decision':decision,'pin':submittedPin,'notes':submittedReason,'version':version});
    if(mounted){showMessage('Status LPJ berhasil diperbarui');await reload();}
   }catch(e){showMessage(e.toString());}
   finally{if(mounted)setState(()=>busy=false);}
@@ -390,7 +447,7 @@ class _LpjDetailPageState extends State<LpjDetailPage>{
    const SizedBox(height:14),
    if(canReview)OutlinedButton.icon(onPressed:busy?null:setupPin,icon:const Icon(Icons.lock_outline),label:const Text('Atur / Ganti PIN Persetujuan')),
    if(canReview)Row(children:[
-    Expanded(child:FilledButton(onPressed:busy?null:()=>decide('approve'),child:Text(const {'rt','rw'}.contains(expectedSigner)?'Setujui & tanda tangan':'Setujui dengan PIN'))),
+    Expanded(child:FilledButton(onPressed:busy?null:()=>decide('approve'),child:Text(const {'rt','rw'}.contains(expectedSigner)?'Setujui & bubuhkan TTD':'Setujui dengan PIN'))),
     const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:busy?null:()=>decide('return'),child:const Text('Kembalikan'))),
    ]),
    const SizedBox(height:9),
