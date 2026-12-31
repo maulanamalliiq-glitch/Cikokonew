@@ -168,7 +168,23 @@ function cikoko_civic_dispatch(string $action,string $method,PDO $db,array $auth
         if($kind!=='' && $scope['rw']!=='' && ($kind==='lpj_rw'||$scope['rt']!=='') && preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D',$period)){
             $opening=ck_lpj_previous($db,$kind,$kind==='lpj_rt'?$scope['rt']:'',$scope['rw'],$period);
         }
-        mobile_json(['ok'=>true,'previous_closing'=>$opening,'draft_key'=>hash('sha256',json_encode([$uid,$scope])),'scope'=>$scope,'kinds'=>['lpj_rt','lpj_rw','lpj_lmk_a','lpj_lmk_b']]);
+        $balances=[];
+        if($period==='' && $kind!=='' && $scope['rw']!=='' && ($kind==='lpj_rw'||$scope['rt']!=='')){
+            $q=$db->prepare("SELECT period,payload_json FROM mobile_civic_lpj WHERE kind=? AND rt=? AND rw=? AND status='selesai' ORDER BY period DESC,id DESC LIMIT 120");
+            $q->execute([$kind,$kind==='lpj_rt'?$scope['rt']:'',$scope['rw']]);
+            $seen=[];
+            while($item=$q->fetch(PDO::FETCH_ASSOC)){
+                if(!preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D',$item['period']))continue;
+                $next=(new DateTimeImmutable($item['period'].'-01'))->modify('+1 month')->format('Y-m');
+                if(isset($seen[$next])){unset($balances[$next]);continue;}
+                $seen[$next]=true;
+                $v=json_decode($item['payload_json'],true);
+                if(is_int($v['closing']??null)&&$v['closing']>=0&&$v['closing']<=999999999999
+                    &&is_int($v['opening']??null)&&is_int($v['income']??null)&&is_int($v['total_expenses']??null)
+                    &&$v['opening']+$v['income']-$v['total_expenses']===$v['closing'])$balances[$next]=$v['closing'];
+            }
+        }
+        mobile_json(['ok'=>true,'lpj_openings'=>(object)$balances,'previous_closing'=>$opening,'draft_key'=>hash('sha256',json_encode([$uid,$scope])),'scope'=>$scope,'kinds'=>['lpj_rt','lpj_rw','lpj_lmk_a','lpj_lmk_b']]);
     }
     if($action==='civic_recap'){
         if($method!=='GET')mobile_error('Metode tidak diizinkan.',405);
