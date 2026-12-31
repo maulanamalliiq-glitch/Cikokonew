@@ -38,7 +38,7 @@ function cikoko_boarding_schema(PDO $db): void {
 
 function cikoko_boarding_area($value): string {
     $raw = trim((string)$value);
-    if (!preg_match('/^[0-9]{1,2}$/D', $raw) || (int)$raw < 1 || (int)$raw > 99) {
+    if (!preg_match('/^[0-9]{1,3}$/D', $raw) || (int)$raw < 1 || (int)$raw > 99) {
         mobile_error('RT/RW harus angka antara 01 dan 99.', 422);
     }
     return str_pad((string)(int)$raw, 2, '0', STR_PAD_LEFT);
@@ -160,7 +160,6 @@ function cikoko_boarding_dispatch(string $action, string $method, PDO $db, array
     }
 
     if ($action === 'boarding_save' && $method === 'POST') {
-        if ($role === 'rw') mobile_error('Ketua RW memverifikasi data. Pengisian dilakukan oleh RT.', 403);
         $body = mobile_body();
         if (!$body && $_POST) $body = $_POST;
         if (isset($body['facilities']) && is_string($body['facilities'])) { $decoded = json_decode($body['facilities'], true); $body['facilities'] = is_array($decoded) ? $decoded : []; }

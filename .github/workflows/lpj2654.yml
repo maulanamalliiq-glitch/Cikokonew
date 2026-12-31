@@ -1,4 +1,4 @@
-name: Cikoko LPJ 2654
+name: Cikoko Kos dan LPJ 2655
 on:
   push:
     branches: [feat/lpj-2654]
@@ -15,7 +15,7 @@ jobs:
           php-version: '8.4'
           extensions: gd, mbstring, pdo_mysql
       - run: |
-          for file in cpanel/mobile-api/{civic_lpj,lpj-profile-seal,civic-lpj-document,rt-rw-aa04-stamp}.php; do php -l "$file"; done
+          for file in cpanel/mobile-api/{boarding_houses,civic_lpj,lpj-profile-seal,civic-lpj-document,rt-rw-aa04-stamp}.php; do php -l "$file"; done
           php scripts/lpj2654-test.php
           node --check cpanel/assets/js/cikoko-portal.js
   pwa:
@@ -30,17 +30,17 @@ jobs:
         run: |
           flutter create --platforms=web --project-name=cikoko .
           flutter pub get
-          flutter build web --release --base-href /app/ --no-tree-shake-icons --build-name=2.6.54 --build-number=2654
+          flutter build web --release --base-href /app/ --no-tree-shake-icons --build-name=2.6.55 --build-number=2655
       - uses: actions/upload-artifact@v4
         with:
-          name: Cikoko-PWA-2654
+          name: Cikoko-PWA-2655
           path: flutter/build/web/main.dart.js
           if-no-files-found: error
   android:
     runs-on: ubuntu-latest
     env:
-      RELEASE_CODE: '2654'
-      RELEASE_NAME: '2.6.54'
+      RELEASE_CODE: '2655'
+      RELEASE_NAME: '2.6.55'
       CIKOKO_KEYSTORE_PATH: ${{ github.workspace }}/flutter/android/cikoko_upload.jks
       CIKOKO_STORE_PASSWORD: ${{ secrets.CIKOKO_STORE_PASSWORD }}
       CIKOKO_KEY_PASSWORD: ${{ secrets.CIKOKO_KEY_PASSWORD }}
@@ -104,6 +104,6 @@ jobs:
           test "$actual" = "$EXPECTED_CERT"
       - uses: actions/upload-artifact@v4
         with:
-          name: Cikoko-Android-2654
+          name: Cikoko-Android-2655
           path: dist/
           if-no-files-found: error

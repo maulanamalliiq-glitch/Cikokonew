@@ -18,7 +18,7 @@ class _BoardingHousesPageState extends State<BoardingHousesPage> {
   String? error;
   List<Map<String, dynamic>> items = [];
   String rt = '', rw = '';
-  bool get canEnter => widget.role == 'rt' || widget.role == 'admin' || widget.role == 'admin_kelurahan';
+  bool get canEnter => widget.role == 'rw' || widget.role == 'rt' || widget.role == 'admin' || widget.role == 'admin_kelurahan';
   bool get canVerify => widget.role == 'rw' || widget.role == 'admin' || widget.role == 'admin_kelurahan';
 
   @override
@@ -41,12 +41,12 @@ class _BoardingHousesPageState extends State<BoardingHousesPage> {
   Future<void> edit([Map<String, dynamic>? existing]) async {
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context, isScrollControlled: true, useSafeArea: true,
-      showDragHandle: true, builder: (_) => _BoardingHouseForm(api: widget.api, existing: existing, rt: rt, rw: rw, canChooseArea: widget.role == 'admin' || widget.role == 'admin_kelurahan'));
+      showDragHandle: true, builder: (_) => _BoardingHouseForm(api: widget.api, existing: existing, rt: rt, rw: rw, canChooseArea: existing == null && widget.role != 'rt'));
     if (result == null) return;
     try {
       final fields = <String, String>{
         for (final entry in result.entries)
-          if (entry.key != 'photo_path') entry.key: entry.key == 'facilities' ? jsonEncode(entry.value) : entry.value.toString(),
+          if (entry.key != 'photo_path' && entry.value != null) entry.key: entry.key == 'facilities' ? jsonEncode(entry.value) : entry.value.toString(),
       };
       final photoPath = result['photo_path']?.toString();
       await widget.api.upload('boarding_save', fields, {'photo': photoPath == null ? <String>[] : <String>[photoPath]});
@@ -173,7 +173,21 @@ class _BoardingHouseFormState extends State<_BoardingHouseForm> {
       OutlinedButton.icon(onPressed: () => pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined, size: 17), label: const Text('Pilih dari galeri')),
       OutlinedButton.icon(onPressed: () => pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined, size: 17), label: const Text('Ambil foto')),
     ]),
-    const SizedBox(height: 10), if (widget.canChooseArea) TextFormField(controller: rt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RT', border: OutlineInputBorder())),
+    const SizedBox(height: 10), if (widget.canChooseArea) TextFormField(controller: rt, validator: (v) => RegExp(r'^[0-9]{1,3} TextInputType.number, decoration: const InputDecoration(labelText: 'RT', border: OutlineInputBorder())),
+    if (!widget.canChooseArea) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Wilayah: RT ${rt.text} / RW ${widget.existing?['rw'] ?? widget.rw}', style: const TextStyle(color: V6.secondary))),
+    const SizedBox(height: 4), TextFormField(controller: manager, decoration: const InputDecoration(labelText: 'Nama pengelola', border: OutlineInputBorder()), validator: (v) => requiredValue(v, 'nama pengelola')),
+    const SizedBox(height: 10), TextFormField(controller: phone, onChanged: (_) => setState(() {}), keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Nomor telepon pengelola (opsional)', border: OutlineInputBorder())),
+    const SizedBox(height: 10), Row(children: [Expanded(child: TextFormField(controller: rooms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah kamar', border: OutlineInputBorder()), validator: (v) => requiredValue(v, 'jumlah kamar'))), const SizedBox(width: 8), Expanded(child: TextFormField(controller: occupied, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Kamar terisi', border: OutlineInputBorder()), validator: (v) => requiredValue(v, 'kamar terisi')))]),
+    const SizedBox(height: 12), const Text('Fasilitas', style: TextStyle(fontWeight: FontWeight.w700, color: V6.ink)), Wrap(spacing: 4, children: options.map((v) => FilterChip(label: Text(v), selected: facilities.contains(v), onSelected: (on) => setState(() => on ? facilities.add(v) : facilities.remove(v)))).toList()),
+    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Kos masih aktif'), value: active, onChanged: (v) => setState(() => active = v)),
+    const Divider(), const Text('Tampilan di beranda aplikasi', style: TextStyle(fontWeight: FontWeight.w800, color: V6.ink)),
+    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tampilkan nama kos dan jumlah kamar'), value: listing, onChanged: (v) => setState(() { listing = v; if (!v) { publicAddress = false; publicContact = false; } })),
+    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tampilkan alamat lengkap'), subtitle: const Text('RT/RW tetap terlihat jika alamat lengkap disembunyikan.'), value: publicAddress && listing, onChanged: listing ? (v) => setState(() => publicAddress = v) : null),
+    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Tampilkan nomor pengelola'), value: publicContact && listing, onChanged: listing && phone.text.trim().isNotEmpty ? (v) => setState(() => publicContact = v) : null),
+    const SizedBox(height: 12), FilledButton(onPressed: () { if (formKey.currentState?.validate() != true) return; if (photoPath == null && existingPhoto.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tambahkan foto rumah kos terlebih dahulu.'))); return; } final total = int.tryParse(rooms.text) ?? 0, used = int.tryParse(occupied.text) ?? -1; if (total < 1 || used < 0 || used > total) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pastikan jumlah kamar benar dan kamar terisi tidak melebihi jumlah kamar.'))); return; } Navigator.pop(context, <String, dynamic>{'id': widget.existing?['id'], 'name': name.text.trim(), 'address': address.text.trim(), 'manager_name': manager.text.trim(), 'manager_phone': phone.text.trim(), 'total_rooms': total, 'occupied_rooms': used, 'facilities': facilities.toList(), 'public_listing': listing, 'public_address': publicAddress, 'public_contact': publicContact, 'record_status': active ? 'active' : 'closed', 'rt': rt.text.trim(), 'rw': widget.rw, 'photo_path': photoPath}); }, child: const Text('Simpan data')),
+  ])));
+}
+).hasMatch(v?.trim() ?? '') && int.parse(v!.trim()) > 0 && int.parse(v!.trim()) <= 99 ? null : 'Masukkan RT 01–99', keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RT', border: OutlineInputBorder())),
     if (!widget.canChooseArea) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Wilayah: RT ${widget.rt} / RW ${widget.rw}', style: const TextStyle(color: V6.secondary))),
     const SizedBox(height: 4), TextFormField(controller: manager, decoration: const InputDecoration(labelText: 'Nama pengelola', border: OutlineInputBorder()), validator: (v) => requiredValue(v, 'nama pengelola')),
     const SizedBox(height: 10), TextFormField(controller: phone, onChanged: (_) => setState(() {}), keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Nomor telepon pengelola (opsional)', border: OutlineInputBorder())),
